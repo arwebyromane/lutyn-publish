@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LUTYN — Jour 12</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/lutyn-shared.css">
+<style>
+  /* ─ styles propres au Jour 12 (Acte II) ─ */
+
+  /* cadran multi-zones */
+  .dial-wrap{ text-align:center; margin-bottom:10px; }
+  .dial{
+    position:relative; width:190px; height:190px; border-radius:50%; margin:0 auto;
+    background:var(--bg-panel-2); border:1px solid var(--sapin);
+    touch-action:none; cursor:grab; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+  }
+  .dial.grabbing{ cursor:grabbing; }
+  .dial-needle{
+    position:absolute; top:50%; left:50%; width:3px; height:50%;
+    background:var(--or-bright); transform-origin:top center; transform:translateX(-50%) rotate(180deg); pointer-events:none;
+  }
+  .dial-center{ position:absolute; top:50%; left:50%; width:12px; height:12px; margin:-6px 0 0 -6px; border-radius:50%; background:var(--or); pointer-events:none; }
+  .dial-zone-label{ position:absolute; font-size:13px; font-weight:700; color:var(--bg-void); background:var(--or-bright); width:20px; height:20px; line-height:20px; border-radius:50%; margin:-10px 0 0 -10px; pointer-events:none; }
+  .lock-bar{ width:190px; height:6px; margin:10px auto 4px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:3px; overflow:hidden; }
+  .lock-bar-fill{ height:100%; width:0%; background:var(--or); }
+  .dial-status{ font-size:12px; color:var(--dim); }
+  .dial-status b{ color:var(--or-bright); }
+
+  /* interception de lettres */
+  .letter-area{ position:relative; height:220px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:6px; overflow:hidden; margin-bottom:10px; }
+  .letter{
+    position:absolute; width:46px; height:46px; border-radius:8px; display:flex; align-items:center; justify-content:center;
+    font-size:22px; font-weight:700; cursor:pointer; animation:pop .15s ease;
+    touch-action:manipulation; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+  }
+  .letter.real{ background:rgba(201,162,39,.2); border:1.5px solid var(--or); color:var(--or-bright); }
+  .letter.noise{ background:rgba(156,43,38,.18); border:1.5px solid var(--rouge); color:var(--rouge-bright); }
+  @keyframes pop{ from{ transform:scale(.5); opacity:0; } to{ transform:scale(1); opacity:1; } }
+  .captured{ display:flex; gap:6px; justify-content:center; margin-bottom:10px; min-height:40px; }
+  .captured span{ width:34px; height:40px; border:1px dashed var(--sapin); border-radius:4px; display:flex; align-items:center; justify-content:center; font-size:18px; color:var(--or-bright); }
+  .captured span.full{ border-style:solid; border-color:var(--or); background:rgba(201,162,39,.08); }
+  .reverse-note{ display:none; margin-top:12px; padding:12px 14px; border:1px solid var(--or); border-radius:4px; background:rgba(201,162,39,.06); font-size:12.5px; line-height:1.7; color:var(--creme); text-align:justify; }
+  .reverse-note.visible{ display:block; }
+  .reverse-note .flip{ font-family:var(--font-display); color:var(--or-bright); letter-spacing:.2em; }
+
+  /* contact continu prolongé */
+  .chase-area{ position:relative; height:240px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:6px; overflow:hidden; margin-bottom:10px; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+  .chase-target{
+    position:absolute; top:0; left:0; width:48px; height:48px; margin:-24px 0 0 -24px; border-radius:50%;
+    border:2px dashed var(--or); background:rgba(201,162,39,.12); pointer-events:none; will-change:transform;
+  }
+  .chase-target.contact{ border-style:solid; background:rgba(201,162,39,.35); box-shadow:0 0 14px rgba(227,192,79,.5); }
+  .chase-target::after{ content:""; position:absolute; top:50%; left:50%; width:8px; height:8px; margin:-4px 0 0 -4px; border-radius:50%; background:var(--or-bright); }
+  .bar{ height:8px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:4px; overflow:hidden; margin-bottom:8px; }
+  .bar-fill{ height:100%; width:0%; background:var(--or); }
+  .bar-fill.time{ background:var(--sapin-light); width:100%; }
+  .hud-line{ display:flex; justify-content:space-between; font-size:12px; color:var(--dim); margin-bottom:6px; }
+  .hud-line b{ color:var(--or-bright); }
+</style>
+</head>
+<body>
+
+<div class="snow" id="snow"></div>
+
+<div class="terminal">
+  <div class="titlebar">
+    <span class="dot r"></span><span class="dot o"></span><span class="dot"></span>
+    LUTYN-OS // LIEN DE DONNÉES → COMMANDANT // SESSION 12
+  </div>
+
+  <div class="content">
+    <div class="wordmark">LUTYN</div>
+    <div class="subtitle">Journal de bord — Jour 12</div>
+    <div class="act-tag">ACTE II — LE VOYAGE</div>
+
+    <div class="narrative">À la sortie du nuage, les capteurs repèrent une silhouette immobile : un relais de communication abandonné, planté là depuis si longtemps que sa peinture a renoncé avant lui. Il est vieux, cabossé, et à peu près aussi bavard qu'une porte. Mais son antenne est immense. Si LUTYN parvient à le rallumer et à s'y brancher, le signal de la 2LOY devrait arriver beaucoup plus clairement. Elle n'a jamais négocié avec du matériel aussi ancien. Elle se promet de rester polie.</div>
+
+    <div class="mission">
+      <strong>MISSION</strong> — <span id="missionText"></span>
+    </div>
+
+    <div class="trip-map" id="tripMap"></div>
+
+    <div class="start-container" id="startContainer">
+      <button class="start-btn" onclick="LUTYN.startMission()">▶ Démarrer la mission du jour</button>
+    </div>
+
+    <!-- ÉPREUVE 1 : CADRAN MULTI-ZONES -->
+    <div class="step" id="step1">
+      <div class="step-label">Épreuve 1 / 3</div>
+      <div class="step-title">Réactivation du relais</div>
+      <div class="instructions">Le vieux relais ne se rallume qu'avec une combinaison en trois temps. Fais tourner l'aiguille jusqu'à la zone dorée numérotée et maintiens-la dedans le temps que la barre se remplisse : la zone suivante apparaît alors, plus étroite. Trois zones, dans l'ordre. Si l'aiguille sort de la zone avant la fin, la barre repart de zéro.</div>
+      <div class="dial-wrap">
+        <div class="dial" id="dial">
+          <div class="dial-needle" id="dialNeedle"></div>
+          <div class="dial-center"></div>
+          <div class="dial-zone-label" id="dialZoneLabel">1</div>
+        </div>
+        <div class="lock-bar"><div class="lock-bar-fill" id="lockFill"></div></div>
+        <div class="dial-status" id="dialStatus">Zone <b>1</b> / 3</div>
+      </div>
+      <div class="feedback" id="feedback1"></div>
+    </div>
+
+    <!-- ÉPREUVE 2 : INTERCEPTION DE LETTRES -->
+    <div class="step" id="step2">
+      <div class="step-label">Épreuve 2 / 3</div>
+      <div class="step-title">Premier fragment amplifié</div>
+      <div class="instructions">Grâce au relais, le signal de la 2LOY arrive lettre par lettre. Chaque vraie lettre (dorée) ne reste affichée qu'un instant : touche-la avant qu'elle disparaisse. Les symboles rouges sont des parasites du relais : n'y touche pas. Une lettre manquée ou un parasite touché, et la réception reprend au début.</div>
+      <div class="captured" id="captured"></div>
+      <div class="letter-area" id="letterArea"></div>
+      <div class="row center"><button class="validate-btn" id="letterStartBtn" onclick="startLetters()">Recevoir</button></div>
+      <div class="reverse-note" id="reverseNote">Fragment reçu : <span class="flip">LANGIS</span>. LUTYN le passe dans tous ses dictionnaires : aucun résultat, dans aucune langue connue. Puis, par acquit de conscience, elle le lit dans l'autre sens : <span class="flip">SIGNAL</span>. L'émetteur de la 2LOY semble écrire certains mots de droite à gauche, comme un humain qui aurait mal lu la notice. LUTYN prend note, en lettres capitales : <em>avec cette navette, certains mots arrivent à l'envers.</em></div>
+      <div class="feedback" id="feedback2"></div>
+    </div>
+
+    <!-- ÉPREUVE 3 : CONTACT CONTINU PROLONGÉ -->
+    <div class="step" id="step3">
+      <div class="step-label">Épreuve 3 / 3</div>
+      <div class="step-title">Verrouillage du faisceau</div>
+      <div class="instructions">Pour garder le relais braqué sur la 2LOY, il faut suivre le faisceau qui dérive : garde ton doigt (ou ta souris) sur la cible dorée pendant qu'elle se déplace. Le temps passé au contact s'additionne : il en faut 6 secondes au total, avant la fin du temps imparti.</div>
+      <div class="hud-line"><span>Contact : <b id="chaseSec">0,0</b> / 6 s</span><span>Temps restant : <b id="chaseLeft">25</b> s</span></div>
+      <div class="bar"><div class="bar-fill" id="chaseFill"></div></div>
+      <div class="bar"><div class="bar-fill time" id="chaseTime"></div></div>
+      <div class="chase-area" id="chaseArea"><div class="chase-target" id="chaseTarget"></div></div>
+      <div class="row center"><button class="validate-btn" id="chaseStartBtn" onclick="startChase()">Braquer le relais</button></div>
+      <div class="feedback" id="feedback3"></div>
+    </div>
+
+    <!-- ASSEMBLAGE FINAL -->
+    <div class="final" id="finalBlock">
+      <div class="step-label">Assemblage</div>
+      <div class="step-title">Fragments récupérés</div>
+      <div class="instructions">Colle les 3 fragments bout à bout, sans espace ni tiret, et saisis le tout.</div>
+      <div class="fragments" id="fragments"></div>
+      <div class="row">
+        <input type="text" id="inputFinal" placeholder="code complet, sans espaces" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+        <button class="validate-btn" onclick="checkFinal()">Déverrouiller</button>
+      </div>
+      <div class="feedback" id="feedbackFinal"></div>
+    </div>
+
+    <div class="code-reveal" id="codeReveal">
+      <div class="label">Code de déverrouillage — Jour 13</div>
+      <div class="code">RELAIS-LANGIS-6</div>
+      <div class="hint">Le vieux relais a repris du service, le faisceau est braqué sur la 2LOY, et LUTYN a appris quelque chose d'utile : l'émetteur de la navette retourne certains mots. LANGIS, c'était SIGNAL. Elle se demande, un peu tard, combien d'autres messages elle a pu lire de travers depuis le début.</div>
+      <div class="index-return"><a class="index-btn" href="index.html#jour13">↩ Retour à l'index</a></div>
+    </div>
+  </div>
+
+  <div class="footer-bar">
+    <span class="day-tag">12 / 25</span>
+    <button class="reset-btn" onclick="resetAll()">↺ Réinitialiser</button>
+  </div>
+</div>
+
+<script src="js/lutyn-shared.js"></script>
+<script>
+LUTYN.initSnow();
+// Acte II — Jour 12 : étape 3 atteinte hier (Nuage de poussière)
+LUTYN.renderMap(3, 'Étape franchie hier : Nuage de poussière. Une image reçue, classée, relue. Beaucoup relue.');
+LUTYN.typeMission(`Rallume le vieux relais avec sa combinaison, capte le premier fragment qu'il amplifie, puis garde son faisceau braqué sur la 2LOY. Trois épreuves, trois fragments, un code pour demain.`);
+
+const IS_TOUCH = window.matchMedia('(pointer: coarse)').matches;
+
+// ─── Épreuve 1 : cadran à zones successives ─────────────────
+// Angles : 0° = en haut, sens horaire. Chaque zone est plus étroite que la précédente.
+const DIAL_ZONES = [ { c: 60, w: 30 }, { c: 215, w: 24 }, { c: 320, w: 18 } ];
+const DIAL_TOLERANCE = IS_TOUCH ? 4 : 2;
+const DIAL_HOLD_MS = 800;
+let dialAngle = 0, dialZone = 0, dialHold = 0, dialDragging = false, dialDone = false, dialLast = 0, dialRaf = null;
+
+function renderDialZone(){
+  const dial = document.getElementById('dial');
+  const label = document.getElementById('dialZoneLabel');
+  if(dialZone >= DIAL_ZONES.length){
+    dial.style.background = 'var(--bg-panel-2)';
+    label.style.display = 'none';
+    return;
+  }
+  const z = DIAL_ZONES[dialZone];
+  const a0 = (z.c - z.w / 2 + 360) % 360, a1 = a0 + z.w;
+  dial.style.background = `conic-gradient(from ${a0}deg, rgba(201,162,39,.45) 0deg ${z.w}deg, var(--bg-panel-2) ${z.w}deg 360deg)`;
+  // pastille numérotée sur le bord de la zone
+  const rad = (z.c - 90) * Math.PI / 180;
+  label.style.display = 'block';
+  label.style.left = (50 + 40 * Math.cos(rad)) + '%';
+  label.style.top = (50 + 40 * Math.sin(rad)) + '%';
+  label.textContent = dialZone + 1;
+  document.getElementById('dialStatus').innerHTML = 'Zone <b>' + (dialZone + 1) + '</b> / 3';
+}
+
+function inDialZone(){
+  const z = DIAL_ZONES[dialZone];
+  const diff = ((dialAngle - z.c + 540) % 360) - 180;
+  return Math.abs(diff) <= z.w / 2 + DIAL_TOLERANCE;
+}
+
+(function initDial(){
+  const dial = document.getElementById('dial');
+  const needle = document.getElementById('dialNeedle');
+  function angleFromEvent(e){
+    const r = dial.getBoundingClientRect();
+    let deg = Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180 / Math.PI + 90;
+    return deg < 0 ? deg + 360 : deg;
+  }
+  dial.addEventListener('pointerdown', (e) => {
+    if(dialDone) return;
+    dialDragging = true;
+    dial.classList.add('grabbing');
+    dial.setPointerCapture(e.pointerId);
+    dialAngle = angleFromEvent(e);
+    needle.style.transform = 'translateX(-50%) rotate(' + (dialAngle + 180) + 'deg)';
+    if(!dialRaf){ dialLast = performance.now(); dialRaf = requestAnimationFrame(dialTick); }
+  });
+  dial.addEventListener('pointermove', (e) => {
+    if(!dialDragging) return;
+    dialAngle = angleFromEvent(e);
+    // L'aiguille est dessinée vers le bas : +180° pour qu'elle pointe vers le doigt
+    needle.style.transform = 'translateX(-50%) rotate(' + (dialAngle + 180) + 'deg)';
+  });
+  const stop = (e) => {
+    dialDragging = false;
+    dial.classList.remove('grabbing');
+    if(dial.hasPointerCapture(e.pointerId)) dial.releasePointerCapture(e.pointerId);
+  };
+  dial.addEventListener('pointerup', stop);
+  dial.addEventListener('pointercancel', stop);
+})();
+
+function dialTick(now){
+  const dt = Math.min(60, now - dialLast);
+  dialLast = now;
+  if(dialDone){ dialRaf = null; return; }
+  if(inDialZone()) dialHold += dt; else dialHold = 0;
+  document.getElementById('lockFill').style.width = Math.min(100, dialHold / DIAL_HOLD_MS * 100) + '%';
+  if(dialHold >= DIAL_HOLD_MS){
+    dialHold = 0;
+    dialZone++;
+    if(dialZone >= DIAL_ZONES.length){ dialSuccess(); dialRaf = null; return; }
+    const fb = document.getElementById('feedback1');
+    fb.textContent = '✔ Zone ' + dialZone + ' verrouillée. Le relais grésille, encourageant.';
+    fb.className = 'feedback ok';
+    renderDialZone();
+  }
+  dialRaf = requestAnimationFrame(dialTick);
+}
+
+function dialSuccess(){
+  dialDone = true;
+  renderDialZone();
+  document.getElementById('lockFill').style.width = '100%';
+  document.getElementById('dialStatus').innerHTML = 'Combinaison <b>complète</b>';
+  const fb = document.getElementById('feedback1');
+  fb.textContent = '✔ Le relais se rallume dans un soupir de poussière. Fragment récupéré : RELAIS';
+  fb.className = 'feedback ok';
+  document.getElementById('step1').classList.add('done');
+  LUTYN.revealStep('step2');
+  LUTYN.scrollToEl('step2');
+}
+renderDialZone();
+
+// ─── Épreuve 2 : interception de lettres ────────────────────
+const LETTER_WORD = 'LANGIS';
+const NOISE_CHARS = ['#','%','&','¤','§'];
+const LETTER_SHOW_MS = IS_TOUCH ? 1150 : 950;
+let letterSeq = [], letterIdx = 0, letterCaught = 0, letterTimer = null, letterActive = false;
+
+function renderCaptured(){
+  const box = document.getElementById('captured');
+  box.innerHTML = '';
+  for(let i = 0; i < LETTER_WORD.length; i++){
+    const s = document.createElement('span');
+    if(i < letterCaught){ s.textContent = LETTER_WORD[i]; s.className = 'full'; }
+    box.appendChild(s);
+  }
+}
+
+function startLetters(){
+  // Séquence : les 6 lettres dans l'ordre, avec 3 parasites intercalés au hasard (jamais en premier)
+  letterSeq = LETTER_WORD.split('').map(ch => ({ ch, real: true }));
+  for(let n = 0; n < 3; n++){
+    const pos = 1 + Math.floor(Math.random() * (letterSeq.length - 1));
+    letterSeq.splice(pos, 0, { ch: NOISE_CHARS[Math.floor(Math.random() * NOISE_CHARS.length)], real: false });
+  }
+  letterIdx = 0; letterCaught = 0; letterActive = true;
+  renderCaptured();
+  document.getElementById('letterStartBtn').style.display = 'none';
+  document.getElementById('feedback2').textContent = '';
+  nextLetter();
+}
+
+function nextLetter(){
+  clearTimeout(letterTimer);
+  const area = document.getElementById('letterArea');
+  area.innerHTML = '';
+  if(!letterActive) return;
+  if(letterIdx >= letterSeq.length){ lettersSuccess(); return; }
+  const item = letterSeq[letterIdx++];
+  const el = document.createElement('div');
+  el.className = 'letter ' + (item.real ? 'real' : 'noise');
+  el.textContent = item.ch;
+  el.style.left = (4 + Math.random() * Math.max(10, area.clientWidth - 56)) + 'px';
+  el.style.top = (4 + Math.random() * Math.max(10, area.clientHeight - 56)) + 'px';
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if(!letterActive) return;
+    if(item.real){
+      letterCaught++;
+      renderCaptured();
+      nextLetter();
+    } else {
+      lettersFail('✘ Parasite touché — le relais s\'emmêle. La réception reprend au début.');
+    }
+  });
+  area.appendChild(el);
+  // Un parasite disparaît tout seul sans pénalité ; une vraie lettre non touchée fait échouer
+  letterTimer = setTimeout(() => {
+    if(!letterActive) return;
+    if(item.real) lettersFail('✘ Lettre manquée — le fragment est incomplet. La réception reprend au début.');
+    else nextLetter();
+  }, item.real ? LETTER_SHOW_MS : LETTER_SHOW_MS * 0.8);
+}
+
+function lettersFail(msg){
+  letterActive = false;
+  clearTimeout(letterTimer);
+  document.getElementById('letterArea').innerHTML = '';
+  const fb = document.getElementById('feedback2');
+  fb.textContent = msg;
+  fb.className = 'feedback err';
+  const btn = document.getElementById('letterStartBtn');
+  btn.style.display = 'inline-block';
+  btn.textContent = 'Recevoir à nouveau';
+}
+
+function lettersSuccess(){
+  letterActive = false;
+  document.getElementById('reverseNote').classList.add('visible');
+  const fb = document.getElementById('feedback2');
+  fb.textContent = '✔ Six lettres sur six. Le fragment ne veut rien dire… à première vue. Fragment récupéré : LANGIS';
+  fb.className = 'feedback ok';
+  document.getElementById('step2').classList.add('done');
+  LUTYN.revealStep('step3');
+  LUTYN.scrollToEl('reverseNote');
+}
+renderCaptured();
+
+// ─── Épreuve 3 : contact continu prolongé ───────────────────
+const CHASE_GOAL = 6000;
+const CHASE_LIMIT = 25000;
+const CHASE_RADIUS = IS_TOUCH ? 34 : 26;   // distance au centre de la cible comptée comme « contact »
+const CHASE_SPEED = IS_TOUCH ? 70 : 85;    // px/s
+let chase = null, chaseRaf = null;
+let pointerPos = null;                      // position du doigt/souris dans la zone (null = aucun contact)
+
+(function initChasePointer(){
+  const area = document.getElementById('chaseArea');
+  const toLocal = (e) => { const r = area.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  area.addEventListener('pointerdown', (e) => { area.setPointerCapture(e.pointerId); pointerPos = toLocal(e); });
+  area.addEventListener('pointermove', (e) => {
+    // souris : le survol suffit ; tactile : il faut garder le doigt posé
+    if(e.pointerType === 'mouse' || area.hasPointerCapture(e.pointerId)) pointerPos = toLocal(e);
+  });
+  const lift = (e) => { if(area.hasPointerCapture(e.pointerId)) area.releasePointerCapture(e.pointerId); if(e.pointerType !== 'mouse') pointerPos = null; };
+  area.addEventListener('pointerup', lift);
+  area.addEventListener('pointercancel', lift);
+  area.addEventListener('pointerleave', (e) => { if(e.pointerType === 'mouse') pointerPos = null; });
+})();
+
+// Cible centrée avant le départ
+function centerChaseTarget(){
+  const area = document.getElementById('chaseArea');
+  document.getElementById('chaseTarget').style.transform = `translate(${area.clientWidth / 2}px, ${area.clientHeight / 2}px)`;
+}
+window.addEventListener('load', centerChaseTarget);
+
+function pickWaypoint(w, h){ return { x: 30 + Math.random() * (w - 60), y: 30 + Math.random() * (h - 60) }; }
+
+function placeChaseTarget(){
+  const t = document.getElementById('chaseTarget');
+  t.style.transform = `translate(${chase.x}px, ${chase.y}px)`;
+}
+
+function startChase(){
+  cancelAnimationFrame(chaseRaf);
+  const area = document.getElementById('chaseArea');
+  const w = area.clientWidth, h = area.clientHeight;
+  chase = { w, h, x: w / 2, y: h / 2, wp: pickWaypoint(w, h), contact: 0, elapsed: 0, running: true, last: performance.now() };
+  placeChaseTarget();
+  document.getElementById('chaseStartBtn').style.display = 'none';
+  document.getElementById('feedback3').textContent = '';
+  chaseRaf = requestAnimationFrame(chaseTick);
+}
+
+function chaseTick(now){
+  if(!chase || !chase.running) return;
+  const dt = Math.min(60, now - chase.last);
+  chase.last = now;
+  chase.elapsed += dt;
+  // déplacement fluide vers un point de passage, puis un autre ; accélère légèrement avec le temps
+  const speed = CHASE_SPEED * (1 + chase.elapsed / CHASE_LIMIT * 0.6);
+  const dx = chase.wp.x - chase.x, dy = chase.wp.y - chase.y, d = Math.hypot(dx, dy);
+  const step = speed * dt / 1000;
+  if(d <= step){ chase.wp = pickWaypoint(chase.w, chase.h); }
+  else { chase.x += dx / d * step; chase.y += dy / d * step; }
+  placeChaseTarget();
+
+  const touching = pointerPos && Math.hypot(pointerPos.x - chase.x, pointerPos.y - chase.y) <= CHASE_RADIUS;
+  document.getElementById('chaseTarget').classList.toggle('contact', !!touching);
+  if(touching) chase.contact += dt;
+
+  document.getElementById('chaseSec').textContent = (Math.min(CHASE_GOAL, chase.contact) / 1000).toFixed(1).replace('.', ',');
+  document.getElementById('chaseFill').style.width = Math.min(100, chase.contact / CHASE_GOAL * 100) + '%';
+  const left = Math.max(0, CHASE_LIMIT - chase.elapsed);
+  document.getElementById('chaseLeft').textContent = Math.ceil(left / 1000);
+  document.getElementById('chaseTime').style.width = (left / CHASE_LIMIT * 100) + '%';
+
+  if(chase.contact >= CHASE_GOAL){ endChase(true); return; }
+  if(left <= 0){ endChase(false); return; }
+  chaseRaf = requestAnimationFrame(chaseTick);
+}
+
+function endChase(success){
+  chase.running = false;
+  cancelAnimationFrame(chaseRaf);
+  document.getElementById('chaseTarget').classList.remove('contact');
+  const fb = document.getElementById('feedback3');
+  if(success){
+    fb.textContent = '✔ Faisceau verrouillé sur la 2LOY. Six secondes de contact, sans broncher. Fragment récupéré : 6';
+    fb.className = 'feedback ok';
+    document.getElementById('step3').classList.add('done');
+    showFinal();
+    LUTYN.scrollToEl('finalBlock');
+  } else {
+    fb.textContent = '✘ Temps écoulé — le faisceau a trop dérivé. Rebraque le relais.';
+    fb.className = 'feedback err';
+    const btn = document.getElementById('chaseStartBtn');
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Rebraquer le relais';
+  }
+}
+
+// ─── Assemblage final ───────────────────────────────────────
+function showFinal(){
+  document.getElementById('fragments').innerHTML =
+    '<span class="fragment">RELAIS</span><span class="fragment">LANGIS</span><span class="fragment">6</span>';
+  document.getElementById('finalBlock').classList.add('visible');
+}
+
+function checkFinal(){
+  const val = document.getElementById('inputFinal').value.trim().toUpperCase().replace(/[\s-]/g,'');
+  const fb = document.getElementById('feedbackFinal');
+  if(val === 'RELAISLANGIS6'){
+    fb.textContent = '✔ Code accepté.';
+    fb.className = 'feedback ok';
+    document.getElementById('codeReveal').classList.add('visible');
+    LUTYN.scrollToEl('codeReveal');
+  } else {
+    fb.textContent = '✘ Code refusé. Relis les trois fragments ci-dessus.';
+    fb.className = 'feedback err';
+  }
+}
+
+function resetAll(){
+  // Épreuve 1
+  cancelAnimationFrame(dialRaf); dialRaf = null;
+  dialAngle = 0; dialZone = 0; dialHold = 0; dialDragging = false; dialDone = false;
+  document.getElementById('dialNeedle').style.transform = 'translateX(-50%) rotate(180deg)';
+  document.getElementById('lockFill').style.width = '0%';
+  renderDialZone();
+  document.getElementById('feedback1').textContent = '';
+  document.getElementById('step1').classList.remove('done');
+
+  // Épreuve 2
+  document.getElementById('step2').classList.remove('visible','done');
+  letterActive = false;
+  clearTimeout(letterTimer);
+  letterCaught = 0;
+  renderCaptured();
+  document.getElementById('letterArea').innerHTML = '';
+  document.getElementById('letterStartBtn').style.display = 'inline-block';
+  document.getElementById('letterStartBtn').textContent = 'Recevoir';
+  document.getElementById('reverseNote').classList.remove('visible');
+  document.getElementById('feedback2').textContent = '';
+
+  // Épreuve 3
+  document.getElementById('step3').classList.remove('visible','done');
+  if(chase) chase.running = false;
+  cancelAnimationFrame(chaseRaf);
+  pointerPos = null;
+  document.getElementById('chaseTarget').classList.remove('contact');
+  centerChaseTarget();
+  document.getElementById('chaseSec').textContent = '0,0';
+  document.getElementById('chaseLeft').textContent = '25';
+  document.getElementById('chaseFill').style.width = '0%';
+  document.getElementById('chaseTime').style.width = '100%';
+  document.getElementById('chaseStartBtn').style.display = 'inline-block';
+  document.getElementById('chaseStartBtn').textContent = 'Braquer le relais';
+  document.getElementById('feedback3').textContent = '';
+
+  // Assemblage
+  document.getElementById('finalBlock').classList.remove('visible');
+  document.getElementById('feedbackFinal').textContent = '';
+  document.getElementById('inputFinal').value = '';
+  document.getElementById('codeReveal').classList.remove('visible');
+}
+</script>
+
+</body>
+</html>

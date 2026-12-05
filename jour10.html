@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LUTYN — Jour 10</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/lutyn-shared.css">
+<style>
+  /* ─ styles propres au Jour 10 (Acte II) ─ */
+
+  /* esquive (canvas) */
+  .dodge-wrap{ position:relative; height:300px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:6px; overflow:hidden; margin-bottom:10px; }
+  .dodge-wrap canvas{ display:block; width:100%; height:100%; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; cursor:ew-resize; }
+  .hud-line{ display:flex; justify-content:space-between; align-items:center; font-size:12px; color:var(--dim); margin-bottom:8px; gap:10px; }
+  .hud-line b{ color:var(--or-bright); }
+  .shields{ letter-spacing:.2em; color:var(--or-bright); }
+  .shields .lost{ color:var(--rouge); opacity:.5; }
+  .time-bar{ height:8px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:4px; overflow:hidden; margin-bottom:10px; }
+  .time-bar-fill{ height:100%; width:0%; background:var(--or); }
+
+  /* tir de débris */
+  .shoot-area{ position:relative; height:260px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:6px; overflow:hidden; margin-bottom:10px; touch-action:manipulation; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+  .debris{
+    position:absolute; top:0; left:0; border-radius:40% 55% 45% 60%;
+    background:radial-gradient(circle at 35% 35%, #3a4a40, #1b2620); border:1.5px solid var(--dim);
+    cursor:crosshair; touch-action:manipulation; will-change:transform;
+  }
+  .debris.boom{ background:rgba(227,192,79,.6); border-color:var(--or-bright); transition:opacity .2s, transform .2s; opacity:0; }
+
+  /* mémoire de directions */
+  .pad{ display:grid; grid-template-columns:repeat(3, 64px); grid-template-rows:repeat(3, 64px); gap:8px; justify-content:center; margin:6px 0 14px; }
+  .pad-btn{
+    border-radius:8px; border:1.5px solid var(--sapin); background:var(--bg-panel-2); color:var(--dim);
+    font-size:26px; display:flex; align-items:center; justify-content:center; cursor:pointer;
+    touch-action:manipulation; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; transition:background .08s, border-color .08s, color .08s;
+  }
+  .pad-btn.lit{ background:rgba(201,162,39,.45); border-color:var(--or-bright); color:var(--bg-void); }
+  .pad-btn.wrong{ background:rgba(156,43,38,.4); border-color:var(--rouge-bright); }
+  .pad-btn:disabled{ cursor:default; }
+  .pad-center{ border-radius:50%; margin:14px; background:var(--or); opacity:.25; }
+  .pad-status{ text-align:center; font-size:12px; color:var(--dim); margin-bottom:6px; }
+  .pad-status b{ color:var(--or-bright); }
+
+  /* message décodé */
+  .lloy-message{ display:none; margin-top:14px; padding:14px 16px; border:1px solid var(--or); border-radius:4px; background:rgba(201,162,39,.06); font-size:12.5px; line-height:1.7; }
+  .lloy-message.visible{ display:block; }
+  .lloy-message .from{ font-size:10.5px; letter-spacing:.15em; color:var(--dim); margin-bottom:6px; }
+  .lloy-message .body{ color:var(--creme); font-style:italic; text-align:justify; }
+  .lloy-message .sign{ color:var(--or-bright); text-align:right; margin-top:6px; letter-spacing:.1em; }
+</style>
+</head>
+<body>
+
+<div class="snow" id="snow"></div>
+
+<div class="terminal">
+  <div class="titlebar">
+    <span class="dot r"></span><span class="dot o"></span><span class="dot"></span>
+    LUTYN-OS // LIEN DE DONNÉES → COMMANDANT // SESSION 10
+  </div>
+
+  <div class="content">
+    <div class="wordmark">LUTYN</div>
+    <div class="subtitle">Journal de bord — Jour 10</div>
+    <div class="act-tag">ACTE II — LE VOYAGE</div>
+
+    <div class="narrative">La zone de dérive est derrière. Devant : une ceinture d'astéroïdes que la trajectoire ne peut pas contourner sans perdre trois jours. LUTYN a calculé, recalculé, puis admis l'évidence : il faudra passer au milieu. Elle découvre à cette occasion qu'elle déteste les cailloux. Pendant ce temps, le signal de la 2LOY se précise. Toujours ce grelot en fond, régulier, presque obstiné — et désormais, par-dessus, quelque chose qui ressemble à un message.</div>
+
+    <div class="mission">
+      <strong>MISSION</strong> — <span id="missionText"></span>
+    </div>
+
+    <div class="trip-map" id="tripMap"></div>
+
+    <div class="start-container" id="startContainer">
+      <button class="start-btn" onclick="LUTYN.startMission()">▶ Démarrer la mission du jour</button>
+    </div>
+
+    <!-- ÉPREUVE 1 : ESQUIVE -->
+    <div class="step" id="step1">
+      <div class="step-label">Épreuve 1 / 3</div>
+      <div class="step-title">Traversée de la ceinture</div>
+      <div class="instructions">Fais glisser ton doigt (ou ta souris) de gauche à droite sur la zone pour piloter le vaisseau entre les astéroïdes qui arrivent. Sur ordinateur, les flèches ← → du clavier fonctionnent aussi. Tiens 20 secondes : le vaisseau a 3 boucliers, chaque collision en coûte un.</div>
+      <div class="hud-line"><span>Boucliers : <span class="shields" id="shields">◆◆◆</span></span><span>Temps tenu : <b id="dodgeTime">0</b> / 20 s</span></div>
+      <div class="time-bar"><div class="time-bar-fill" id="dodgeBar"></div></div>
+      <div class="dodge-wrap" id="dodgeWrap"><canvas id="dodgeCanvas"></canvas></div>
+      <div class="row center"><button class="validate-btn" id="dodgeStartBtn" onclick="startDodge()">Entrer dans la ceinture</button></div>
+      <div class="feedback" id="feedback1"></div>
+    </div>
+
+    <!-- ÉPREUVE 2 : TIR DE DÉBRIS -->
+    <div class="step" id="step2">
+      <div class="step-label">Épreuve 2 / 3</div>
+      <div class="step-title">Dégagement de la trajectoire</div>
+      <div class="instructions">Des débris traversent la trajectoire de part et d'autre. Touche-les pour les pulvériser avant qu'ils ne sortent de l'écran : il en faut 12 en 20 secondes.</div>
+      <div class="hud-line"><span>Débris pulvérisés : <b id="shootCount">0</b> / 12</span><span>Temps : <b id="shootTime">20</b> s</span></div>
+      <div class="time-bar"><div class="time-bar-fill" id="shootBar" style="width:100%"></div></div>
+      <div class="shoot-area" id="shootArea"></div>
+      <div class="row center"><button class="validate-btn" id="shootStartBtn" onclick="startShoot()">Activer les canons</button></div>
+      <div class="feedback" id="feedback2"></div>
+    </div>
+
+    <!-- ÉPREUVE 3 : MÉMOIRE DE DIRECTIONS -->
+    <div class="step" id="step3">
+      <div class="step-label">Épreuve 3 / 3</div>
+      <div class="step-title">Message de la 2LOY</div>
+      <div class="instructions">L'émetteur de la 2LOY est trop faible pour envoyer du texte : il code son message en impulsions directionnelles. Regarde la séquence s'allumer, puis reproduis-la sur le pavé, dans le même ordre. Trois séquences, de plus en plus longues. En cas d'erreur, la séquence est rejouée.</div>
+      <div class="pad-status" id="padStatus">Séquence <b id="padRound">0</b> / 3 — clique sur « Recevoir » pour commencer.</div>
+      <div class="pad" id="pad">
+        <div></div>
+        <button class="pad-btn" data-dir="0" disabled>▲</button>
+        <div></div>
+        <button class="pad-btn" data-dir="3" disabled>◀</button>
+        <div class="pad-center"></div>
+        <button class="pad-btn" data-dir="1" disabled>▶</button>
+        <div></div>
+        <button class="pad-btn" data-dir="2" disabled>▼</button>
+        <div></div>
+      </div>
+      <div class="row center"><button class="validate-btn" id="padStartBtn" onclick="startPad()">Recevoir</button></div>
+      <div class="lloy-message" id="lloyMessage">
+        <div class="from">TRANSMISSION — NAVETTE 2LOY → TOUTE FRÉQUENCE</div>
+        <div class="body">« Moteur coupé, chauffage au minimum, moral correct. Une seule place à bord, et elle est occupée. Si quelqu'un reçoit ceci : je ne bouge pas d'ici. »</div>
+        <div class="sign">— ADNA</div>
+      </div>
+      <div class="feedback" id="feedback3"></div>
+    </div>
+
+    <!-- ASSEMBLAGE FINAL -->
+    <div class="final" id="finalBlock">
+      <div class="step-label">Assemblage</div>
+      <div class="step-title">Fragments récupérés</div>
+      <div class="instructions">Colle les 3 fragments bout à bout, sans espace ni tiret, et saisis le tout.</div>
+      <div class="fragments" id="fragments"></div>
+      <div class="row">
+        <input type="text" id="inputFinal" placeholder="code complet, sans espaces" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+        <button class="validate-btn" onclick="checkFinal()">Déverrouiller</button>
+      </div>
+      <div class="feedback" id="feedbackFinal"></div>
+    </div>
+
+    <div class="code-reveal" id="codeReveal">
+      <div class="label">Code de déverrouillage — Jour 11</div>
+      <div class="code">CEINTURE-12-ADNA</div>
+      <div class="hint">La ceinture est franchie, les boucliers ont tenu — à peu près — et la 2LOY a enfin parlé : une seule personne à bord, qui signe ADNA et qui attend. LUTYN a cherché ce nom dans toutes ses bases. Rien. Elle note, pour la forme, que « ADN » est déjà pris par la biologie, et que ça ne l'aide pas davantage.</div>
+      <div class="index-return"><a class="index-btn" href="index.html#jour11">↩ Retour à l'index</a></div>
+    </div>
+  </div>
+
+  <div class="footer-bar">
+    <span class="day-tag">10 / 25</span>
+    <button class="reset-btn" onclick="resetAll()">↺ Réinitialiser</button>
+  </div>
+</div>
+
+<script src="js/lutyn-shared.js"></script>
+<script>
+LUTYN.initSnow();
+// Acte II — Jour 10 : étape 1 atteinte hier (Sortie de dérive)
+LUTYN.renderMap(1, 'Étape franchie hier : Sortie de dérive. Prochaine étape : inconnue — mais, d\'après les capteurs, pleine de cailloux.');
+LUTYN.typeMission(`Fais traverser la ceinture d'astéroïdes au vaisseau sans y laisser tous ses boucliers, dégage les débris qui croisent la trajectoire, puis reconstitue le message de la 2LOY à partir de ses impulsions. Trois épreuves, trois fragments, un code pour demain.`);
+
+// ─── Épreuve 1 : esquive d'astéroïdes ───────────────────────
+const DODGE_DURATION = 20000;
+const DODGE_SHIELDS = 3;
+const SHIP_R = 10;
+let dodge = null;          // état de la partie en cours
+let dodgeRaf = null;
+let dodgeDone = false;
+let dodgeKeys = { left:false, right:false };
+
+const dodgeCanvas = document.getElementById('dodgeCanvas');
+const dodgeCtx = dodgeCanvas.getContext('2d');
+
+function sizeDodgeCanvas(){
+  const wrap = document.getElementById('dodgeWrap');
+  const dpr = window.devicePixelRatio || 1;
+  const w = wrap.clientWidth, h = wrap.clientHeight;
+  dodgeCanvas.width = w * dpr;
+  dodgeCanvas.height = h * dpr;
+  dodgeCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { w, h };
+}
+
+function makeAsteroid(w, elapsed){
+  const r = 10 + Math.random() * 13;
+  const pts = [];
+  const n = 7 + Math.floor(Math.random() * 3);
+  for(let i = 0; i < n; i++) pts.push(0.72 + Math.random() * 0.35); // contour irrégulier
+  const speedUp = 1 + elapsed / DODGE_DURATION * 0.7;         // ça accélère au fil du temps
+  return { x: r + Math.random() * (w - 2 * r), y: -r, r, vy: (120 + Math.random() * 110) * speedUp, rot: Math.random() * 6, vr: (Math.random() - .5) * 2, pts };
+}
+
+function drawDodge(){
+  const { w, h } = dodge;
+  dodgeCtx.clearRect(0, 0, w, h);
+  // étoiles de fond qui défilent
+  dodgeCtx.fillStyle = 'rgba(242,232,213,.35)';
+  dodge.stars.forEach(s => dodgeCtx.fillRect(s.x, s.y, 1.5, 1.5));
+  // astéroïdes
+  dodge.asteroids.forEach(a => {
+    dodgeCtx.save();
+    dodgeCtx.translate(a.x, a.y);
+    dodgeCtx.rotate(a.rot);
+    dodgeCtx.beginPath();
+    a.pts.forEach((k, i) => {
+      const ang = i / a.pts.length * Math.PI * 2;
+      const px = Math.cos(ang) * a.r * k, py = Math.sin(ang) * a.r * k;
+      i ? dodgeCtx.lineTo(px, py) : dodgeCtx.moveTo(px, py);
+    });
+    dodgeCtx.closePath();
+    dodgeCtx.fillStyle = '#26352c';
+    dodgeCtx.strokeStyle = '#6f8f7c';
+    dodgeCtx.lineWidth = 1.5;
+    dodgeCtx.fill();
+    dodgeCtx.stroke();
+    dodgeCtx.restore();
+  });
+  // vaisseau (clignote pendant l'invulnérabilité)
+  const blink = dodge.invuln > 0 && Math.floor(dodge.invuln / 100) % 2 === 0;
+  if(!blink){
+    dodgeCtx.beginPath();
+    dodgeCtx.moveTo(dodge.shipX, dodge.shipY - 14);
+    dodgeCtx.lineTo(dodge.shipX - 11, dodge.shipY + 10);
+    dodgeCtx.lineTo(dodge.shipX, dodge.shipY + 5);
+    dodgeCtx.lineTo(dodge.shipX + 11, dodge.shipY + 10);
+    dodgeCtx.closePath();
+    dodgeCtx.fillStyle = '#e3c04f';
+    dodgeCtx.shadowColor = 'rgba(227,192,79,.8)';
+    dodgeCtx.shadowBlur = 8;
+    dodgeCtx.fill();
+    dodgeCtx.shadowBlur = 0;
+  }
+  // flash rouge à l'impact
+  if(dodge.flash > 0){
+    dodgeCtx.fillStyle = 'rgba(193,68,60,' + (dodge.flash / 300 * 0.35) + ')';
+    dodgeCtx.fillRect(0, 0, w, h);
+  }
+}
+
+function renderShields(n){
+  let s = '';
+  for(let i = 0; i < DODGE_SHIELDS; i++) s += i < n ? '◆' : '<span class="lost">◇</span>';
+  document.getElementById('shields').innerHTML = s;
+}
+
+function newDodgeState(){
+  const { w, h } = sizeDodgeCanvas();
+  const stars = [];
+  for(let i = 0; i < 40; i++) stars.push({ x: Math.random() * w, y: Math.random() * h, v: 20 + Math.random() * 40 });
+  return { w, h, shipX: w / 2, shipY: h - 30, asteroids: [], stars, elapsed: 0, nextSpawn: 400, shields: DODGE_SHIELDS, invuln: 0, flash: 0, running: false, last: 0 };
+}
+
+// Pilotage : doigt / souris sur la zone, ou flèches du clavier
+dodgeCanvas.addEventListener('pointerdown', (e) => { dodgeCanvas.setPointerCapture(e.pointerId); steer(e); });
+dodgeCanvas.addEventListener('pointermove', (e) => { if(e.pointerType === 'mouse' && e.buttons === 0) { steer(e); return; } if(dodgeCanvas.hasPointerCapture(e.pointerId)) steer(e); });
+const releaseDodge = (e) => { if(dodgeCanvas.hasPointerCapture(e.pointerId)) dodgeCanvas.releasePointerCapture(e.pointerId); };
+dodgeCanvas.addEventListener('pointerup', releaseDodge);
+dodgeCanvas.addEventListener('pointercancel', releaseDodge);
+function steer(e){
+  if(!dodge || !dodge.running) return;
+  const rect = dodgeCanvas.getBoundingClientRect();
+  dodge.shipX = Math.max(12, Math.min(dodge.w - 12, e.clientX - rect.left));
+}
+document.addEventListener('keydown', (e) => {
+  if(!dodge || !dodge.running) return;
+  if(e.key === 'ArrowLeft'){ dodgeKeys.left = true; e.preventDefault(); }
+  if(e.key === 'ArrowRight'){ dodgeKeys.right = true; e.preventDefault(); }
+});
+document.addEventListener('keyup', (e) => {
+  if(e.key === 'ArrowLeft') dodgeKeys.left = false;
+  if(e.key === 'ArrowRight') dodgeKeys.right = false;
+});
+
+function startDodge(){
+  cancelAnimationFrame(dodgeRaf);
+  dodge = newDodgeState();
+  dodge.running = true;
+  dodge.last = performance.now();
+  renderShields(DODGE_SHIELDS);
+  document.getElementById('dodgeStartBtn').style.display = 'none';
+  document.getElementById('feedback1').textContent = '';
+  dodgeRaf = requestAnimationFrame(dodgeTick);
+}
+
+function dodgeTick(now){
+  if(!dodge || !dodge.running) return;
+  const dt = Math.min(50, now - dodge.last);
+  dodge.last = now;
+  const s = dt / 1000;
+  dodge.elapsed += dt;
+
+  if(dodgeKeys.left) dodge.shipX = Math.max(12, dodge.shipX - 330 * s);
+  if(dodgeKeys.right) dodge.shipX = Math.min(dodge.w - 12, dodge.shipX + 330 * s);
+
+  // apparition des astéroïdes, de plus en plus fréquente
+  dodge.nextSpawn -= dt;
+  if(dodge.nextSpawn <= 0){
+    dodge.asteroids.push(makeAsteroid(dodge.w, dodge.elapsed));
+    dodge.nextSpawn = 640 - dodge.elapsed / DODGE_DURATION * 300 + Math.random() * 160;
+  }
+  dodge.stars.forEach(st => { st.y += st.v * s; if(st.y > dodge.h) { st.y = 0; st.x = Math.random() * dodge.w; } });
+  dodge.asteroids.forEach(a => { a.y += a.vy * s; a.rot += a.vr * s; });
+  dodge.asteroids = dodge.asteroids.filter(a => a.y - a.r < dodge.h + 5);
+
+  if(dodge.invuln > 0) dodge.invuln -= dt;
+  if(dodge.flash > 0) dodge.flash -= dt;
+
+  // collisions (rayon légèrement réduit : on pardonne les frôlements)
+  if(dodge.invuln <= 0){
+    const hit = dodge.asteroids.find(a => Math.hypot(a.x - dodge.shipX, a.y - dodge.shipY) < a.r * 0.8 + SHIP_R);
+    if(hit){
+      dodge.asteroids.splice(dodge.asteroids.indexOf(hit), 1);
+      dodge.shields--;
+      dodge.invuln = 900;
+      dodge.flash = 300;
+      renderShields(dodge.shields);
+      if(dodge.shields <= 0){ drawDodge(); endDodge(false); return; }
+    }
+  }
+
+  const sec = Math.min(20, Math.floor(dodge.elapsed / 1000));
+  document.getElementById('dodgeTime').textContent = sec;
+  document.getElementById('dodgeBar').style.width = Math.min(100, dodge.elapsed / DODGE_DURATION * 100) + '%';
+  drawDodge();
+
+  if(dodge.elapsed >= DODGE_DURATION){ endDodge(true); return; }
+  dodgeRaf = requestAnimationFrame(dodgeTick);
+}
+
+function endDodge(success){
+  dodge.running = false;
+  cancelAnimationFrame(dodgeRaf);
+  const fb = document.getElementById('feedback1');
+  if(success){
+    dodgeDone = true;
+    fb.textContent = '✔ Ceinture traversée, ' + dodge.shields + ' bouclier' + (dodge.shields > 1 ? 's' : '') + ' intact' + (dodge.shields > 1 ? 's' : '') + '. Fragment récupéré : CEINTURE';
+    fb.className = 'feedback ok';
+    document.getElementById('step1').classList.add('done');
+    LUTYN.revealStep('step2');
+    LUTYN.scrollToEl('step2');
+  } else {
+    fb.textContent = '✘ Boucliers épuisés — LUTYN fait demi-tour pour une nouvelle tentative. Elle déteste vraiment les cailloux.';
+    fb.className = 'feedback err';
+    const btn = document.getElementById('dodgeStartBtn');
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Retenter la traversée';
+  }
+}
+
+// premier affichage (vaisseau au repos) quand l'étape devient visible
+function drawDodgeIdle(){
+  dodge = newDodgeState();
+  renderShields(DODGE_SHIELDS);
+  drawDodge();
+}
+
+// ─── Épreuve 2 : tir de débris en mouvement ─────────────────
+const SHOOT_GOAL = 12;
+const SHOOT_DURATION = 20000;
+const SHOOT_MAX_ON_SCREEN = 5;
+let shoot = null, shootRaf = null;
+
+function startShoot(){
+  cancelAnimationFrame(shootRaf);
+  const area = document.getElementById('shootArea');
+  area.innerHTML = '';
+  shoot = { hits: 0, elapsed: 0, nextSpawn: 0, debris: [], running: true, last: performance.now(), w: area.clientWidth, h: area.clientHeight };
+  document.getElementById('shootCount').textContent = '0';
+  document.getElementById('shootStartBtn').style.display = 'none';
+  document.getElementById('feedback2').textContent = '';
+  shootRaf = requestAnimationFrame(shootTick);
+}
+
+function spawnDebris(){
+  const area = document.getElementById('shootArea');
+  const size = 30 + Math.random() * 16;
+  const fromLeft = Math.random() < 0.5;
+  const speed = 95 + Math.random() * 85;
+  const d = {
+    x: fromLeft ? -size : shoot.w,
+    y: 10 + Math.random() * (shoot.h - size - 20),
+    vx: fromLeft ? speed : -speed,
+    vy: (Math.random() - .5) * 30,
+    size, el: document.createElement('div'), dead: false
+  };
+  d.el.className = 'debris';
+  d.el.style.width = size + 'px';
+  d.el.style.height = size + 'px';
+  d.el.style.transform = `translate(${d.x}px, ${d.y}px)`; // position initiale, avant la première frame
+  d.el.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if(d.dead || !shoot.running) return;
+    d.dead = true;
+    shoot.hits++;
+    document.getElementById('shootCount').textContent = shoot.hits;
+    d.el.classList.add('boom');
+    setTimeout(() => d.el.remove(), 220);
+    if(shoot.hits >= SHOOT_GOAL) endShoot(true);
+  });
+  area.appendChild(d.el);
+  shoot.debris.push(d);
+}
+
+function shootTick(now){
+  if(!shoot || !shoot.running) return;
+  const dt = Math.min(50, now - shoot.last);
+  shoot.last = now;
+  shoot.elapsed += dt;
+  const s = dt / 1000;
+
+  shoot.nextSpawn -= dt;
+  const alive = shoot.debris.filter(d => !d.dead).length;
+  if(shoot.nextSpawn <= 0 && alive < SHOOT_MAX_ON_SCREEN){
+    spawnDebris();
+    shoot.nextSpawn = 520 + Math.random() * 380;
+  }
+  shoot.debris.forEach(d => {
+    if(d.dead) return;
+    d.x += d.vx * s;
+    d.y = Math.max(4, Math.min(shoot.h - d.size - 4, d.y + d.vy * s));
+    d.el.style.transform = `translate(${d.x}px, ${d.y}px)`;
+    if(d.x < -d.size - 5 || d.x > shoot.w + 5){ d.dead = true; d.el.remove(); }
+  });
+  shoot.debris = shoot.debris.filter(d => !d.dead || d.el.isConnected);
+
+  const remaining = Math.max(0, SHOOT_DURATION - shoot.elapsed);
+  document.getElementById('shootTime').textContent = Math.ceil(remaining / 1000);
+  document.getElementById('shootBar').style.width = (remaining / SHOOT_DURATION * 100) + '%';
+  if(remaining <= 0){ endShoot(false); return; }
+  shootRaf = requestAnimationFrame(shootTick);
+}
+
+function endShoot(success){
+  shoot.running = false;
+  cancelAnimationFrame(shootRaf);
+  const fb = document.getElementById('feedback2');
+  if(success){
+    setTimeout(() => document.getElementById('shootArea').innerHTML = '', 250);
+    fb.textContent = '✔ Trajectoire dégagée : 12 débris pulvérisés. Fragment récupéré : 12';
+    fb.className = 'feedback ok';
+    document.getElementById('step2').classList.add('done');
+    LUTYN.revealStep('step3');
+    LUTYN.scrollToEl('step3');
+  } else {
+    document.getElementById('shootArea').innerHTML = '';
+    fb.textContent = '✘ Temps écoulé — ' + shoot.hits + ' débris sur 12. Il en reste trop sur la trajectoire. Réessaie.';
+    fb.className = 'feedback err';
+    const btn = document.getElementById('shootStartBtn');
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Réessayer';
+  }
+}
+
+// ─── Épreuve 3 : mémoire de directions ──────────────────────
+const PAD_ROUNDS = [4, 5, 6];   // longueur de chaque séquence
+const PAD_LIT_MS = 450, PAD_GAP_MS = 200;
+let padRound = 0, padSeq = [], padInput = 0, padPlaying = false, padTimers = [];
+const padBtns = Array.from(document.querySelectorAll('.pad-btn'));
+
+padBtns.forEach(b => b.addEventListener('click', () => padPress(parseInt(b.dataset.dir, 10), b)));
+
+function setPadEnabled(on){ padBtns.forEach(b => b.disabled = !on); }
+function padBtn(dir){ return padBtns.find(b => parseInt(b.dataset.dir, 10) === dir); }
+function clearPadTimers(){ padTimers.forEach(t => clearTimeout(t)); padTimers = []; }
+
+function startPad(){
+  padRound = 0;
+  document.getElementById('padStartBtn').style.display = 'none';
+  document.getElementById('feedback3').textContent = '';
+  newPadRound();
+}
+
+function newPadRound(){
+  padSeq = [];
+  for(let i = 0; i < PAD_ROUNDS[padRound]; i++){
+    let d;
+    do { d = Math.floor(Math.random() * 4); } while(padSeq.length && d === padSeq[padSeq.length - 1] && Math.random() < 0.6);
+    padSeq.push(d);
+  }
+  playPadSeq(); // met aussi à jour le statut (numéro de séquence)
+}
+
+function playPadSeq(){
+  padPlaying = true;
+  padInput = 0;
+  setPadEnabled(false);
+  clearPadTimers();
+  document.getElementById('padStatus').innerHTML = 'Séquence <b>' + (padRound + 1) + '</b> / 3 — observe les impulsions...';
+  padSeq.forEach((dir, i) => {
+    const t0 = 500 + i * (PAD_LIT_MS + PAD_GAP_MS);
+    padTimers.push(setTimeout(() => padBtn(dir).classList.add('lit'), t0));
+    padTimers.push(setTimeout(() => padBtn(dir).classList.remove('lit'), t0 + PAD_LIT_MS));
+  });
+  padTimers.push(setTimeout(() => {
+    padPlaying = false;
+    setPadEnabled(true);
+    document.getElementById('padStatus').innerHTML = 'Séquence <b>' + (padRound + 1) + '</b> / 3 — à toi : <b>0</b> / ' + padSeq.length;
+  }, 500 + padSeq.length * (PAD_LIT_MS + PAD_GAP_MS)));
+}
+
+function flashPad(btn, cls, ms){
+  btn.classList.add(cls);
+  padTimers.push(setTimeout(() => btn.classList.remove(cls), ms));
+}
+
+function padPress(dir, btn){
+  if(padPlaying) return;
+  const fb = document.getElementById('feedback3');
+  if(dir === padSeq[padInput]){
+    flashPad(btn, 'lit', 160);
+    padInput++;
+    document.getElementById('padStatus').innerHTML = 'Séquence <b>' + (padRound + 1) + '</b> / 3 — à toi : <b>' + padInput + '</b> / ' + padSeq.length;
+    if(padInput === padSeq.length){
+      setPadEnabled(false);
+      padRound++;
+      if(padRound >= PAD_ROUNDS.length){ padSuccess(); return; }
+      fb.textContent = '✔ Séquence ' + padRound + ' reçue. La suivante arrive.';
+      fb.className = 'feedback ok';
+      padTimers.push(setTimeout(newPadRound, 900));
+    }
+  } else {
+    flashPad(btn, 'wrong', 350);
+    setPadEnabled(false);
+    fb.textContent = '✘ Impulsion incorrecte — la 2LOY renvoie la même séquence.';
+    fb.className = 'feedback err';
+    padTimers.push(setTimeout(playPadSeq, 900));
+  }
+}
+
+function padSuccess(){
+  const fb = document.getElementById('feedback3');
+  document.getElementById('padStatus').innerHTML = 'Séquence <b>3</b> / 3 — message complet.';
+  document.getElementById('lloyMessage').classList.add('visible');
+  fb.textContent = '✔ Message reconstitué. Il est signé. Fragment récupéré : ADNA';
+  fb.className = 'feedback ok';
+  document.getElementById('step3').classList.add('done');
+  showFinal();
+  LUTYN.scrollToEl('lloyMessage');
+}
+
+// ─── Assemblage final ───────────────────────────────────────
+function showFinal(){
+  document.getElementById('fragments').innerHTML =
+    '<span class="fragment">CEINTURE</span><span class="fragment">12</span><span class="fragment">ADNA</span>';
+  document.getElementById('finalBlock').classList.add('visible');
+}
+
+function checkFinal(){
+  const val = document.getElementById('inputFinal').value.trim().toUpperCase().replace(/[\s-]/g,'');
+  const fb = document.getElementById('feedbackFinal');
+  if(val === 'CEINTURE12ADNA'){
+    fb.textContent = '✔ Code accepté.';
+    fb.className = 'feedback ok';
+    document.getElementById('codeReveal').classList.add('visible');
+    LUTYN.scrollToEl('codeReveal');
+  } else {
+    fb.textContent = '✘ Code refusé. Relis les trois fragments ci-dessus.';
+    fb.className = 'feedback err';
+  }
+}
+
+// Dessin initial du canvas une fois que la page est mise en page
+window.addEventListener('load', drawDodgeIdle);
+
+function resetAll(){
+  // Épreuve 1
+  if(dodge) dodge.running = false;
+  cancelAnimationFrame(dodgeRaf);
+  dodgeDone = false;
+  dodgeKeys = { left:false, right:false };
+  document.getElementById('dodgeTime').textContent = '0';
+  document.getElementById('dodgeBar').style.width = '0%';
+  document.getElementById('dodgeStartBtn').style.display = 'inline-block';
+  document.getElementById('dodgeStartBtn').textContent = 'Entrer dans la ceinture';
+  document.getElementById('feedback1').textContent = '';
+  document.getElementById('step1').classList.remove('done');
+  drawDodgeIdle();
+
+  // Épreuve 2
+  document.getElementById('step2').classList.remove('visible','done');
+  if(shoot) shoot.running = false;
+  cancelAnimationFrame(shootRaf);
+  document.getElementById('shootArea').innerHTML = '';
+  document.getElementById('shootCount').textContent = '0';
+  document.getElementById('shootTime').textContent = '20';
+  document.getElementById('shootBar').style.width = '100%';
+  document.getElementById('shootStartBtn').style.display = 'inline-block';
+  document.getElementById('shootStartBtn').textContent = 'Activer les canons';
+  document.getElementById('feedback2').textContent = '';
+
+  // Épreuve 3
+  document.getElementById('step3').classList.remove('visible','done');
+  clearPadTimers();
+  padRound = 0; padSeq = []; padInput = 0; padPlaying = false;
+  padBtns.forEach(b => b.classList.remove('lit','wrong'));
+  setPadEnabled(false);
+  document.getElementById('padStatus').innerHTML = 'Séquence <b id="padRound">0</b> / 3 — clique sur « Recevoir » pour commencer.';
+  document.getElementById('padStartBtn').style.display = 'inline-block';
+  document.getElementById('lloyMessage').classList.remove('visible');
+  document.getElementById('feedback3').textContent = '';
+
+  // Assemblage
+  document.getElementById('finalBlock').classList.remove('visible');
+  document.getElementById('feedbackFinal').textContent = '';
+  document.getElementById('inputFinal').value = '';
+  document.getElementById('codeReveal').classList.remove('visible');
+}
+</script>
+
+</body>
+</html>

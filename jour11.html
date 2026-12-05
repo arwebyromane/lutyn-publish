@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LUTYN — Jour 11</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/lutyn-shared.css">
+<style>
+  /* ─ styles propres au Jour 11 (Acte II, épisode spécial) ─ */
+
+  /* filtrage */
+  .filter-rule{ text-align:center; font-size:13px; color:var(--dim); margin-bottom:8px; min-height:22px; }
+  .filter-rule b{ font-size:18px; vertical-align:middle; }
+  .filter-area{ position:relative; height:240px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:6px; overflow:hidden; margin-bottom:10px; }
+  .shape{
+    position:absolute; width:40px; height:40px; display:flex; align-items:center; justify-content:center;
+    font-size:26px; line-height:1; cursor:pointer; border-radius:6px; animation:pop .15s ease;
+    touch-action:manipulation; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+  }
+  .shape.picked{ opacity:.2; pointer-events:none; }
+  .c-or{ color:var(--or-bright); } .c-vert{ color:var(--sapin-light); } .c-rouge{ color:var(--rouge-bright); }
+  @keyframes pop{ from{ transform:scale(.4); opacity:0; } to{ transform:scale(1); opacity:1; } }
+  .wave-bar{ height:6px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:3px; overflow:hidden; margin-bottom:10px; }
+  .wave-bar-fill{ height:100%; width:100%; background:var(--or); }
+
+  /* reconstruction (puzzle 3×3) */
+  .puzzle{ display:grid; grid-template-columns:repeat(3, 1fr); gap:3px; width:min(270px, 100%); margin:0 auto 10px; aspect-ratio:1; background:var(--bg-void); border:1px solid var(--sapin); border-radius:4px; padding:3px; }
+  .tile{
+    border:1.5px solid transparent; border-radius:2px; background-size:300% 300%; cursor:pointer;
+    touch-action:manipulation; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; padding:0;
+  }
+  .tile.sel{ border-color:var(--or-bright); box-shadow:0 0 10px rgba(227,192,79,.6); }
+  .puzzle.solved .tile{ border-color:transparent; cursor:default; }
+  .puzzle-status{ text-align:center; font-size:12px; color:var(--dim); margin-bottom:6px; }
+  .puzzle-status b{ color:var(--or-bright); }
+
+  /* synchronisation double */
+  .sync-row{ display:flex; gap:12px; justify-content:center; margin-bottom:10px; }
+  .sync-col{ flex:1; max-width:170px; text-align:center; }
+  .sync-stage{ position:relative; height:140px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:6px; overflow:hidden; margin-bottom:8px; }
+  .sync-target, .sync-ring{ position:absolute; top:50%; left:50%; width:44px; height:44px; margin:-22px 0 0 -22px; border-radius:50%; }
+  .sync-target{ border:2px solid var(--or); background:rgba(201,162,39,.12); }
+  .sync-ring{ border:2px solid var(--sapin-light); will-change:transform; transform:scale(3); }
+  .sync-stage.good .sync-target{ background:rgba(201,162,39,.5); }
+  .sync-stage.bad .sync-target{ background:rgba(156,43,38,.45); border-color:var(--rouge-bright); }
+  .sync-btn{
+    width:100%; padding:16px 8px; border-radius:6px; font-family:var(--font-mono); font-weight:700; font-size:13px; letter-spacing:.1em;
+    border:1px solid var(--or); background:rgba(201,162,39,.12); color:var(--or-bright); cursor:pointer;
+    touch-action:manipulation; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+  }
+  .sync-btn:disabled{ opacity:.35; cursor:not-allowed; }
+  @media (pointer: coarse){ .sync-btn{ padding:26px 8px; font-size:14px; } .sync-row{ gap:10px; } }
+  .sync-count{ font-size:11.5px; color:var(--dim); margin-top:6px; }
+  .sync-count b{ color:var(--or-bright); }
+  .sync-status{ text-align:center; font-size:12px; color:var(--dim); margin-bottom:10px; }
+  .sync-status b{ color:var(--or-bright); }
+
+  /* frappe rapide */
+  .typing-target{ font-size:20px; letter-spacing:.15em; text-align:center; color:var(--or-bright); background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:6px; padding:14px; margin-bottom:12px; }
+  .typing-timer{ height:8px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:4px; overflow:hidden; margin-bottom:12px; }
+  .typing-timer-fill{ height:100%; width:100%; background:var(--or); }
+  #typingInput.mismatch{ border-color:var(--rouge-bright); }
+
+  /* photo en « résolution partielle » (mettre PHOTO_PARTIAL à false dans le script pour l'afficher nette) */
+  .photo-frame.partial .photo-holder{ position:relative; display:inline-block; overflow:hidden; border-radius:6px; }
+  /* La photo du Jour 11 est déjà recadrée et floutée dans le fichier lui-même : seules les lignes de brouillage sont ajoutées */
+  .photo-frame.partial .photo-holder::after{
+    content:""; position:absolute; inset:0; pointer-events:none;
+    background:repeating-linear-gradient(to bottom, rgba(6,9,7,.35) 0, rgba(6,9,7,.35) 2px, transparent 2px, transparent 5px);
+  }
+  .photo-holder{ display:inline-block; }
+</style>
+</head>
+<body>
+
+<div class="snow" id="snow"></div>
+
+<div class="terminal">
+  <div class="titlebar">
+    <span class="dot r"></span><span class="dot o"></span><span class="dot"></span>
+    LUTYN-OS // LIEN DE DONNÉES → COMMANDANT // SESSION 11
+  </div>
+
+  <div class="content">
+    <div class="wordmark">LUTYN</div>
+    <div class="subtitle">Journal de bord — Jour 11</div>
+    <div class="special-tag">✦ ÉPISODE SPÉCIAL</div><div class="act-tag">ACTE II — LE VOYAGE</div>
+
+    <div class="narrative">Le vaisseau est entré dans un nuage de poussière si dense que les communications longue portée se sont tues d'un coup. Plus de grelot, plus d'impulsions, plus rien. LUTYN a d'abord cru à une panne. Puis, au milieu du silence, un paquet de données a fini par passer — un seul, plus lourd que les autres, dans un format qu'elle n'attendait pas de la part d'une navette en détresse. Ce n'est pas du texte. C'est une image. Elle arrive en morceaux, brouillée par la poussière, et LUTYN va avoir besoin d'aide pour la remettre d'aplomb.</div>
+
+    <div class="mission">
+      <strong>MISSION</strong> — <span id="missionText"></span>
+    </div>
+
+    <div class="trip-map" id="tripMap"></div>
+
+    <div class="start-container" id="startContainer">
+      <button class="start-btn" onclick="LUTYN.startMission()">▶ Démarrer la mission du jour</button>
+    </div>
+
+    <!-- ÉPREUVE 1 : FILTRAGE -->
+    <div class="step" id="step1">
+      <div class="step-label">Épreuve 1 / 4</div>
+      <div class="step-title">Filtrage du bruit</div>
+      <div class="instructions">La poussière génère des faux paquets qui imitent les vrais. À chaque vague, LUTYN t'indique la forme ET la couleur du vrai paquet : touche tous ceux qui correspondent exactement, avant la fin de la vague. Toucher un faux paquet (bonne forme mais mauvaise couleur, ou l'inverse) fait tout recommencer. Cinq vagues.</div>
+      <div class="filter-rule" id="filterRule">Clique sur « Filtrer » pour commencer.</div>
+      <div class="wave-bar"><div class="wave-bar-fill" id="waveBar"></div></div>
+      <div class="filter-area" id="filterArea"></div>
+      <div class="row center"><button class="validate-btn" id="filterStartBtn" onclick="startFilter()">Filtrer</button></div>
+      <div class="feedback" id="feedback1"></div>
+    </div>
+
+    <!-- ÉPREUVE 2 : RECONSTRUCTION -->
+    <div class="step" id="step2">
+      <div class="step-label">Épreuve 2 / 4</div>
+      <div class="step-title">Reconstruction de la vignette</div>
+      <div class="instructions">Le premier morceau de l'image est une vignette basse résolution, arrivée dans le désordre. Touche une case, puis une autre, pour les échanger. Remets les neuf morceaux à leur place. Pas de chrono : prends le temps de regarder.</div>
+      <div class="puzzle-status" id="puzzleStatus">Échanges : <b id="puzzleMoves">0</b></div>
+      <div class="puzzle" id="puzzle"></div>
+      <div class="feedback" id="feedback2"></div>
+    </div>
+
+    <!-- ÉPREUVE 3 : SYNCHRONISATION DOUBLE -->
+    <div class="step" id="step3">
+      <div class="step-label">Épreuve 3 / 4</div>
+      <div class="step-title">Double synchronisation</div>
+      <div class="instructions">Le reste de l'image arrive sur deux canaux, qui ne battent pas au même rythme. Sur chaque canal, l'anneau se resserre vers le cercle doré : appuie sur le bouton du canal au moment exact où il le touche. Il faut <span class="sync-goal">4</span> réussites sur chaque canal ; <span class="sync-max">4</span> erreurs au total, et la réception est perdue. Sur ordinateur, les touches F et J fonctionnent aussi.</div>
+      <div class="sync-status" id="syncStatus">Erreurs : <b id="syncMisses">0</b> / <span class="sync-max">4</span></div>
+      <div class="sync-row">
+        <div class="sync-col">
+          <div class="sync-stage" id="syncStageA"><div class="sync-target"></div><div class="sync-ring" id="syncRingA"></div></div>
+          <button class="sync-btn" id="syncBtnA" disabled>CANAL A</button>
+          <div class="sync-count">Réussites : <b id="syncCountA">0</b> / <span class="sync-goal">4</span></div>
+        </div>
+        <div class="sync-col">
+          <div class="sync-stage" id="syncStageB"><div class="sync-target"></div><div class="sync-ring" id="syncRingB"></div></div>
+          <button class="sync-btn" id="syncBtnB" disabled>CANAL B</button>
+          <div class="sync-count">Réussites : <b id="syncCountB">0</b> / <span class="sync-goal">4</span></div>
+        </div>
+      </div>
+      <div class="row center"><button class="validate-btn" id="syncStartBtn" onclick="startSync()">Ouvrir les deux canaux</button></div>
+      <div class="feedback" id="feedback3"></div>
+    </div>
+
+    <!-- ÉPREUVE 4 : FRAPPE RAPIDE -->
+    <div class="step" id="step4">
+      <div class="step-label">Épreuve 4 / 4</div>
+      <div class="step-title">Accusé de réception</div>
+      <div class="instructions">Pour que la 2LOY sache que l'image est bien arrivée, LUTYN doit renvoyer un accusé de réception avant que le nuage ne referme la fenêtre. Retape-le exactement, vite.</div>
+      <div class="typing-target" id="typingTarget">— — — —</div>
+      <div class="typing-timer"><div class="typing-timer-fill" id="typingTimerFill"></div></div>
+      <div class="row">
+        <input type="text" id="typingInput" placeholder="retape l'accusé" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" disabled>
+        <button class="validate-btn" id="typingStartBtn" onclick="startTyping()">Lancer</button>
+      </div>
+      <div class="feedback" id="feedback4"></div>
+    </div>
+
+    <!-- ASSEMBLAGE FINAL -->
+    <div class="final" id="finalBlock">
+      <div class="step-label">Assemblage</div>
+      <div class="step-title">Image reçue</div>
+      <div class="instructions">Colle les 4 fragments bout à bout, sans espace ni tiret, et saisis le tout pour ouvrir l'image complète.</div>
+      <div class="fragments" id="fragments"></div>
+      <div class="row">
+        <input type="text" id="inputFinal" placeholder="code complet, sans espaces" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+        <button class="validate-btn" onclick="checkFinal()">Ouvrir l'image</button>
+      </div>
+      <div class="feedback" id="feedbackFinal"></div>
+
+      <div class="photo-frame" id="photoFrame">
+        <div class="photo-holder"><img src="images/photo-jour11.PNG" alt="Image reçue de la 2LOY" onerror="this.closest('.photo-frame').querySelector('.photo-fallback').style.display='block'; this.parentElement.style.display='none';"></div>
+        <div class="photo-fallback">📷 Emplacement réservé à une photo — place un fichier nommé exactement <strong style="color:var(--or-bright);">photo-jour11.PNG</strong> dans le dossier images.</div>
+        <div class="photo-caption">Paquet image reçu de la 2LOY — résolution partielle, origine : cabine de la navette.</div>
+        <div class="lutyn-reaction">LUTYN fait ce qu'elle fait toujours avec une donnée inconnue : elle la compare à tout ce qu'elle possède. Et la comparaison s'arrête net sur un seul dossier, celui qu'elle a intitulé <em>« À ne surtout pas supprimer »</em>. Taux de ressemblance avec les images qui s'y trouvent : statistiquement gênant. LUTYN relance le calcul trois fois. Le résultat ne bouge pas. Elle décide de ne pas en tirer de conclusion. Pour l'instant.</div>
+      </div>
+    </div>
+
+    <div class="code-reveal" id="codeReveal">
+      <div class="label">Code de déverrouillage — Jour 12</div>
+      <div class="code">NUAGE-GRELOT-DUO-PHOTO</div>
+      <div class="hint">Le nuage de poussière est traversé, et la 2LOY a envoyé bien plus qu'un appel à l'aide : une image. Le grelot qu'on entend depuis des jours est une décoration accrochée dans sa cabine, et la photo qui l'accompagne ressemble beaucoup trop à certains fichiers personnels pour que LUTYN soit tout à fait tranquille.</div>
+      <div class="index-return"><a class="index-btn" href="index.html#jour12">↩ Retour à l'index</a></div>
+    </div>
+  </div>
+
+  <div class="footer-bar">
+    <span class="day-tag">11 / 25 — ✦</span>
+    <button class="reset-btn" onclick="resetAll()">↺ Réinitialiser</button>
+  </div>
+</div>
+
+<script src="js/lutyn-shared.js"></script>
+<script>
+LUTYN.initSnow();
+// Acte II — Jour 11 : étape 2 atteinte hier (Ceinture d'astéroïdes)
+LUTYN.renderMap(2, 'Étape franchie hier : Ceinture d\'astéroïdes. Les boucliers se remettent doucement. LUTYN, moins.');
+LUTYN.typeMission(`L'épisode d'aujourd'hui est plus long que d'habitude : quatre épreuves pour filtrer le bruit du nuage, reconstruire l'image envoyée par la 2LOY, capter le reste du fichier sur deux canaux, puis accuser réception. Au bout, un code — et l'image complète.`);
+
+// Photo affichée « brouillée » (résolution partielle). Passer à false pour l'afficher nette.
+const PHOTO_PARTIAL = true;
+if(PHOTO_PARTIAL) document.getElementById('photoFrame').classList.add('partial');
+
+// ─── Épreuve 1 : filtrage (forme + couleur) ─────────────────
+const SHAPES = ['▲','●','■','◆'];
+const COLORS = [{ key:'or', name:'doré' }, { key:'vert', name:'vert' }, { key:'rouge', name:'rouge' }];
+const FILTER_WAVES = 5;
+const FILTER_ITEMS = 9;
+const FILTER_WAVE_MS = 3600;
+let filterWave = 0, filterTargetsLeft = 0, filterTimer = null, filterRaf = null, filterWaveStart = 0, filterActive = false;
+
+function randomPositions(count, area){
+  const SIZE = 40, MIN_DIST = 50;
+  const maxLeft = Math.max(area.clientWidth - SIZE - 4, 10);
+  const maxTop = Math.max(area.clientHeight - SIZE - 4, 10);
+  const pts = [];
+  for(let i = 0; i < count; i++){
+    let p, tries = 0;
+    do { p = { x: 2 + Math.random() * maxLeft, y: 2 + Math.random() * maxTop }; tries++; }
+    while(tries < 80 && pts.some(q => Math.hypot(q.x - p.x, q.y - p.y) < MIN_DIST));
+    pts.push(p);
+  }
+  return pts;
+}
+
+function startFilter(){
+  filterWave = 0;
+  filterActive = true;
+  document.getElementById('filterStartBtn').style.display = 'none';
+  document.getElementById('feedback1').textContent = '';
+  nextFilterWave();
+}
+
+function nextFilterWave(){
+  clearTimeout(filterTimer);
+  cancelAnimationFrame(filterRaf);
+  const area = document.getElementById('filterArea');
+  area.innerHTML = '';
+  if(filterWave >= FILTER_WAVES){ filterSuccess(); return; }
+  filterWave++;
+
+  const tShape = SHAPES[Math.floor(Math.random() * SHAPES.length)];
+  const tColor = COLORS[Math.floor(Math.random() * COLORS.length)];
+  const nTargets = 2 + Math.floor(Math.random() * 2); // 2 ou 3 vrais paquets
+  const items = [];
+  for(let i = 0; i < nTargets; i++) items.push({ shape: tShape, color: tColor.key, target: true });
+  // Leurres : la plupart partagent la forme OU la couleur du vrai paquet, pour obliger à regarder les deux
+  while(items.length < FILTER_ITEMS){
+    let shape, color;
+    if(Math.random() < 0.5){
+      shape = tShape;
+      do { color = COLORS[Math.floor(Math.random() * COLORS.length)].key; } while(color === tColor.key);
+    } else {
+      color = tColor.key;
+      do { shape = SHAPES[Math.floor(Math.random() * SHAPES.length)]; } while(shape === tShape);
+    }
+    items.push({ shape, color, target: false });
+  }
+  items.sort(() => Math.random() - 0.5);
+  filterTargetsLeft = nTargets;
+
+  document.getElementById('filterRule').innerHTML =
+    'Vague ' + filterWave + ' / ' + FILTER_WAVES + ' — vrai paquet : <b class="c-' + tColor.key + '">' + tShape + '</b> ' + tColor.name;
+
+  const pts = randomPositions(items.length, area);
+  items.forEach((it, i) => {
+    const el = document.createElement('div');
+    el.className = 'shape c-' + it.color;
+    el.textContent = it.shape;
+    el.style.left = pts[i].x + 'px';
+    el.style.top = pts[i].y + 'px';
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if(!filterActive) return;
+      if(it.target){
+        el.classList.add('picked');
+        filterTargetsLeft--;
+        if(filterTargetsLeft === 0) setTimeout(nextFilterWave, 250);
+      } else {
+        filterFail('✘ Faux paquet — il ressemblait au vrai, mais pas sur tout. Le filtrage reprend au début.');
+      }
+    });
+    area.appendChild(el);
+  });
+
+  filterWaveStart = performance.now();
+  const bar = document.getElementById('waveBar');
+  (function tick(now){
+    const left = Math.max(0, 1 - (now - filterWaveStart) / FILTER_WAVE_MS);
+    bar.style.width = (left * 100) + '%';
+    if(left > 0 && filterActive) filterRaf = requestAnimationFrame(tick);
+  })(filterWaveStart);
+  filterTimer = setTimeout(() => {
+    if(filterActive && filterTargetsLeft > 0) filterFail('✘ Vague passée — des vrais paquets se sont perdus dans la poussière. Le filtrage reprend au début.');
+  }, FILTER_WAVE_MS);
+}
+
+function filterFail(msg){
+  filterActive = false;
+  clearTimeout(filterTimer);
+  cancelAnimationFrame(filterRaf);
+  const fb = document.getElementById('feedback1');
+  fb.textContent = msg;
+  fb.className = 'feedback err';
+  setTimeout(() => {
+    document.getElementById('filterArea').innerHTML = '';
+    const btn = document.getElementById('filterStartBtn');
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Recommencer le filtrage';
+  }, 500);
+}
+
+function filterSuccess(){
+  filterActive = false;
+  document.getElementById('filterRule').textContent = 'Bruit filtré : le paquet image est isolé.';
+  document.getElementById('waveBar').style.width = '0%';
+  const fb = document.getElementById('feedback1');
+  fb.textContent = '✔ Cinq vagues filtrées sans erreur. Fragment récupéré : NUAGE';
+  fb.className = 'feedback ok';
+  document.getElementById('step1').classList.add('done');
+  LUTYN.revealStep('step2');
+  LUTYN.scrollToEl('step2');
+}
+
+// ─── Épreuve 2 : reconstruction de la vignette (puzzle 3×3) ──
+// La vignette : le grelot accroché dans la cabine de la 2LOY (dessin vectoriel)
+const VIGNETTE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="40%" r="75%"><stop offset="0" stop-color="#1c3a2c"/><stop offset="1" stop-color="#060907"/></radialGradient>
+    <radialGradient id="gold" cx="38%" cy="32%" r="70%"><stop offset="0" stop-color="#fff1b8"/><stop offset=".45" stop-color="#e3c04f"/><stop offset="1" stop-color="#7a5f10"/></radialGradient>
+  </defs>
+  <rect width="300" height="300" fill="url(#bg)"/>
+  <g fill="#f2e8d5" opacity=".7"><circle cx="30" cy="40" r="1.6"/><circle cx="250" cy="30" r="1.4"/><circle cx="270" cy="120" r="1.8"/><circle cx="40" cy="200" r="1.4"/><circle cx="90" cy="270" r="1.6"/><circle cx="230" cy="260" r="1.4"/><circle cx="200" cy="70" r="1"/><circle cx="60" cy="120" r="1"/></g>
+  <path d="M150 0 L150 70" stroke="#9c2b26" stroke-width="9"/>
+  <path d="M150 70 C120 60 100 75 108 92 C118 110 145 92 150 80 C155 92 182 110 192 92 C200 75 180 60 150 70 Z" fill="#c1443c"/>
+  <circle cx="150" cy="168" r="74" fill="url(#gold)" stroke="#7a5f10" stroke-width="3"/>
+  <path d="M84 150 Q150 128 216 150" stroke="#7a5f10" stroke-width="4" fill="none"/>
+  <path d="M84 186 Q150 208 216 186" stroke="#7a5f10" stroke-width="4" fill="none"/>
+  <circle cx="150" cy="212" r="10" fill="#2b2208"/>
+  <path d="M150 222 L150 240" stroke="#2b2208" stroke-width="5" stroke-linecap="round"/>
+  <path d="M60 110 C40 96 26 110 34 124 C20 130 26 150 44 146 C48 160 66 158 66 142 Z" fill="#2f6b50"/>
+  <path d="M240 110 C260 96 274 110 266 124 C280 130 274 150 256 146 C252 160 234 158 234 142 Z" fill="#2f6b50"/>
+  <circle cx="64" cy="128" r="7" fill="#c1443c"/><circle cx="236" cy="128" r="7" fill="#c1443c"/>
+  <ellipse cx="122" cy="140" rx="14" ry="22" fill="#fff8dc" opacity=".45" transform="rotate(-25 122 140)"/>
+</svg>`;
+const VIGNETTE_URL = 'url("data:image/svg+xml,' + encodeURIComponent(VIGNETTE_SVG) + '")';
+let puzzleOrder = [], puzzleSel = null, puzzleMoves = 0, puzzleSolved = false;
+
+function buildPuzzle(){
+  // Mélange garanti non résolu, avec au moins 6 cases hors de leur place
+  do {
+    puzzleOrder = [...Array(9).keys()];
+    for(let i = 8; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [puzzleOrder[i], puzzleOrder[j]] = [puzzleOrder[j], puzzleOrder[i]]; }
+  } while(puzzleOrder.filter((v, i) => v !== i).length < 6);
+  puzzleSel = null; puzzleMoves = 0; puzzleSolved = false;
+  document.getElementById('puzzleMoves').textContent = '0';
+  document.getElementById('puzzle').classList.remove('solved');
+  renderPuzzle();
+}
+
+function renderPuzzle(){
+  const grid = document.getElementById('puzzle');
+  grid.innerHTML = '';
+  puzzleOrder.forEach((piece, pos) => {
+    const t = document.createElement('button');
+    t.className = 'tile' + (pos === puzzleSel ? ' sel' : '');
+    t.style.backgroundImage = VIGNETTE_URL;
+    t.style.backgroundPosition = (piece % 3) * 50 + '% ' + Math.floor(piece / 3) * 50 + '%';
+    t.setAttribute('aria-label', 'Morceau ' + (pos + 1));
+    t.addEventListener('click', () => pickTile(pos));
+    grid.appendChild(t);
+  });
+}
+
+function pickTile(pos){
+  if(puzzleSolved) return;
+  if(puzzleSel === null){ puzzleSel = pos; renderPuzzle(); return; }
+  if(puzzleSel === pos){ puzzleSel = null; renderPuzzle(); return; }
+  [puzzleOrder[puzzleSel], puzzleOrder[pos]] = [puzzleOrder[pos], puzzleOrder[puzzleSel]];
+  puzzleSel = null;
+  puzzleMoves++;
+  document.getElementById('puzzleMoves').textContent = puzzleMoves;
+  renderPuzzle();
+  if(puzzleOrder.every((v, i) => v === i)){
+    puzzleSolved = true;
+    document.getElementById('puzzle').classList.add('solved');
+    const fb = document.getElementById('feedback2');
+    fb.textContent = '✔ Vignette reconstituée : un grelot doré, accroché dans une cabine. Le bruit de fond avait une explication. Fragment récupéré : GRELOT';
+    fb.className = 'feedback ok';
+    document.getElementById('step2').classList.add('done');
+    LUTYN.revealStep('step3');
+    LUTYN.scrollToEl('step3');
+  }
+}
+buildPuzzle();
+
+// ─── Épreuve 3 : double synchronisation ─────────────────────
+// Réglages plus souples sur écran tactile (doigt moins précis qu'une souris, deux canaux à surveiller sur petit écran)
+const IS_TOUCH = window.matchMedia('(pointer: coarse)').matches;
+const SYNC_CHANNELS = IS_TOUCH
+  ? { A: { period: 1700, offset: 0 }, B: { period: 2300, offset: 800 } }
+  : { A: { period: 1300, offset: 0 }, B: { period: 1750, offset: 500 } };
+const SYNC_WINDOW = IS_TOUCH ? 280 : 140;   // ms de tolérance autour du contact
+const SYNC_GOAL = IS_TOUCH ? 3 : 4;         // réussites par canal
+const SYNC_MAX_MISS = IS_TOUCH ? 6 : 4;     // erreurs au total
+let sync = null, syncRaf = null;
+
+// Affiche les objectifs réels (ils dépendent de l'appareil)
+document.querySelectorAll('.sync-goal').forEach(el => el.textContent = SYNC_GOAL);
+document.querySelectorAll('.sync-max').forEach(el => el.textContent = SYNC_MAX_MISS);
+
+function startSync(){
+  const now = performance.now();
+  sync = { t0: now + 600, running: true, misses: 0, A: { hits: 0, scored: -1 }, B: { hits: 0, scored: -1 } };
+  ['A','B'].forEach(k => {
+    document.getElementById('syncCount' + k).textContent = '0';
+    document.getElementById('syncBtn' + k).disabled = false;
+  });
+  document.getElementById('syncMisses').textContent = '0';
+  document.getElementById('syncStartBtn').style.display = 'none';
+  document.getElementById('feedback3').textContent = '';
+  syncRaf = requestAnimationFrame(syncTick);
+}
+
+function syncTick(now){
+  if(!sync || !sync.running) return;
+  ['A','B'].forEach(k => {
+    const ch = SYNC_CHANNELS[k];
+    const t = now - sync.t0 - ch.offset;
+    const ring = document.getElementById('syncRing' + k);
+    if(t < 0 || sync[k].hits >= SYNC_GOAL){ ring.style.transform = 'scale(' + (sync[k].hits >= SYNC_GOAL ? 1 : 3) + ')'; ring.style.opacity = sync[k].hits >= SYNC_GOAL ? .2 : 1; return; }
+    const phase = (t % ch.period) / ch.period; // 0 → 1 : l'anneau se resserre, contact à 1
+    ring.style.transform = 'scale(' + (1 + 2 * (1 - phase)) + ')';
+    ring.style.opacity = 1;
+  });
+  syncRaf = requestAnimationFrame(syncTick);
+}
+
+function syncPress(k){
+  if(!sync || !sync.running || sync[k].hits >= SYNC_GOAL) return;
+  const ch = SYNC_CHANNELS[k];
+  const t = performance.now() - sync.t0 - ch.offset;
+  const beat = Math.round(t / ch.period);       // contact le plus proche
+  const dist = Math.abs(t - beat * ch.period);
+  const stage = document.getElementById('syncStage' + k);
+  if(beat >= 1 && dist <= SYNC_WINDOW && beat !== sync[k].scored){
+    sync[k].scored = beat;
+    sync[k].hits++;
+    document.getElementById('syncCount' + k).textContent = sync[k].hits;
+    flashStage(stage, 'good');
+    if(sync[k].hits >= SYNC_GOAL) document.getElementById('syncBtn' + k).disabled = true;
+    if(sync.A.hits >= SYNC_GOAL && sync.B.hits >= SYNC_GOAL) endSync(true);
+  } else {
+    sync.misses++;
+    document.getElementById('syncMisses').textContent = sync.misses;
+    flashStage(stage, 'bad');
+    if(sync.misses >= SYNC_MAX_MISS) endSync(false);
+  }
+}
+
+function flashStage(stage, cls){
+  stage.classList.remove('good','bad');
+  void stage.offsetWidth;
+  stage.classList.add(cls);
+  setTimeout(() => stage.classList.remove(cls), 220);
+}
+
+document.getElementById('syncBtnA').addEventListener('pointerdown', (e) => { e.preventDefault(); syncPress('A'); });
+document.getElementById('syncBtnB').addEventListener('pointerdown', (e) => { e.preventDefault(); syncPress('B'); });
+document.addEventListener('keydown', (e) => {
+  if(!sync || !sync.running || e.repeat) return;
+  if(e.key === 'f' || e.key === 'F') syncPress('A');
+  if(e.key === 'j' || e.key === 'J') syncPress('B');
+});
+
+function endSync(success){
+  sync.running = false;
+  cancelAnimationFrame(syncRaf);
+  ['A','B'].forEach(k => document.getElementById('syncBtn' + k).disabled = true);
+  const fb = document.getElementById('feedback3');
+  if(success){
+    fb.textContent = '✔ Les deux canaux sont synchronisés, l\'image arrive en entier. Fragment récupéré : DUO';
+    fb.className = 'feedback ok';
+    document.getElementById('step3').classList.add('done');
+    LUTYN.revealStep('step4');
+    LUTYN.scrollToEl('step4');
+  } else {
+    fb.textContent = '✘ Trop d\'erreurs — les deux canaux se sont désynchronisés. Relance la réception.';
+    fb.className = 'feedback err';
+    const btn = document.getElementById('syncStartBtn');
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Rouvrir les canaux';
+  }
+}
+
+// ─── Épreuve 4 : frappe rapide ──────────────────────────────
+const TYPING_WORD = 'IMAGE RECUE MERCI';
+const TYPING_DURATION = 8000;
+let typingTimerInterval, typingDeadline;
+const normalizeTyping = s => s.toUpperCase().replace(/[\s-]/g,'');
+
+function startTyping(){
+  clearInterval(typingTimerInterval);
+  document.getElementById('typingStartBtn').style.display = 'none';
+  const input = document.getElementById('typingInput');
+  input.disabled = false;
+  input.value = '';
+  input.classList.remove('mismatch');
+  input.focus();
+  document.getElementById('typingTarget').textContent = TYPING_WORD;
+  document.getElementById('feedback4').textContent = '';
+  const target = normalizeTyping(TYPING_WORD);
+  typingDeadline = performance.now() + TYPING_DURATION;
+
+  typingTimerInterval = setInterval(() => {
+    const remaining = typingDeadline - performance.now();
+    document.getElementById('typingTimerFill').style.width = Math.max(0, remaining / TYPING_DURATION * 100) + '%';
+    if(remaining <= 0){ clearInterval(typingTimerInterval); finishTyping(false); }
+  }, 50);
+
+  input.oninput = () => {
+    const typed = normalizeTyping(input.value);
+    input.classList.toggle('mismatch', !target.startsWith(typed));
+    if(typed === target){ clearInterval(typingTimerInterval); finishTyping(true); }
+  };
+}
+
+function finishTyping(success){
+  const input = document.getElementById('typingInput');
+  input.disabled = true;
+  input.oninput = null;
+  input.classList.remove('mismatch');
+  const fb = document.getElementById('feedback4');
+  if(success){
+    fb.textContent = '✔ Accusé de réception envoyé. Quelque part dans le nuage, la 2LOY sait que son image est arrivée. Fragment récupéré : PHOTO';
+    fb.className = 'feedback ok';
+    document.getElementById('step4').classList.add('done');
+    showFinal();
+    LUTYN.scrollToEl('finalBlock');
+  } else {
+    fb.textContent = '✘ Trop lent — le nuage a refermé la fenêtre. Réessaie.';
+    fb.className = 'feedback err';
+    const btn = document.getElementById('typingStartBtn');
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Réessayer';
+  }
+}
+
+// ─── Assemblage final + photo ───────────────────────────────
+function showFinal(){
+  document.getElementById('fragments').innerHTML =
+    '<span class="fragment">NUAGE</span><span class="fragment">GRELOT</span><span class="fragment">DUO</span><span class="fragment">PHOTO</span>';
+  document.getElementById('finalBlock').classList.add('visible');
+}
+
+function checkFinal(){
+  const val = document.getElementById('inputFinal').value.trim().toUpperCase().replace(/[\s-]/g,'');
+  const fb = document.getElementById('feedbackFinal');
+  if(val === 'NUAGEGRELOTDUOPHOTO'){
+    fb.textContent = '✔ Image ouverte.';
+    fb.className = 'feedback ok';
+    document.getElementById('photoFrame').classList.add('visible');
+    document.getElementById('codeReveal').classList.add('visible');
+    LUTYN.scrollToEl('photoFrame');
+  } else {
+    fb.textContent = '✘ Code refusé. Relis les quatre fragments ci-dessus.';
+    fb.className = 'feedback err';
+  }
+}
+
+function resetAll(){
+  // Épreuve 1
+  filterActive = false;
+  clearTimeout(filterTimer);
+  cancelAnimationFrame(filterRaf);
+  document.getElementById('filterArea').innerHTML = '';
+  document.getElementById('filterRule').textContent = 'Clique sur « Filtrer » pour commencer.';
+  document.getElementById('waveBar').style.width = '100%';
+  document.getElementById('filterStartBtn').style.display = 'inline-block';
+  document.getElementById('filterStartBtn').textContent = 'Filtrer';
+  document.getElementById('feedback1').textContent = '';
+  document.getElementById('step1').classList.remove('done');
+
+  // Épreuve 2
+  document.getElementById('step2').classList.remove('visible','done');
+  buildPuzzle();
+  document.getElementById('feedback2').textContent = '';
+
+  // Épreuve 3
+  document.getElementById('step3').classList.remove('visible','done');
+  if(sync) sync.running = false;
+  cancelAnimationFrame(syncRaf);
+  ['A','B'].forEach(k => {
+    document.getElementById('syncCount' + k).textContent = '0';
+    document.getElementById('syncBtn' + k).disabled = true;
+    const ring = document.getElementById('syncRing' + k);
+    ring.style.transform = 'scale(3)';
+    ring.style.opacity = 1;
+  });
+  document.getElementById('syncMisses').textContent = '0';
+  document.getElementById('syncStartBtn').style.display = 'inline-block';
+  document.getElementById('syncStartBtn').textContent = 'Ouvrir les deux canaux';
+  document.getElementById('feedback3').textContent = '';
+
+  // Épreuve 4
+  document.getElementById('step4').classList.remove('visible','done');
+  clearInterval(typingTimerInterval);
+  const input = document.getElementById('typingInput');
+  input.oninput = null;
+  input.value = '';
+  input.disabled = true;
+  input.classList.remove('mismatch');
+  document.getElementById('typingTarget').textContent = '— — — —';
+  document.getElementById('typingTimerFill').style.width = '100%';
+  document.getElementById('typingStartBtn').style.display = 'inline-block';
+  document.getElementById('typingStartBtn').textContent = 'Lancer';
+  document.getElementById('feedback4').textContent = '';
+
+  // Assemblage + photo
+  document.getElementById('finalBlock').classList.remove('visible');
+  document.getElementById('feedbackFinal').textContent = '';
+  document.getElementById('inputFinal').value = '';
+  document.getElementById('photoFrame').classList.remove('visible');
+  document.getElementById('codeReveal').classList.remove('visible');
+}
+</script>
+
+</body>
+</html>

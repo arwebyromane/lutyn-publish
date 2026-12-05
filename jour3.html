@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LUTYN — Jour 3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/lutyn-shared.css">
+<style>
+  /* ─ styles propres au Jour 3 ─ */
+
+  /* mémoire éclair */
+  .flash-grid{ display:grid; grid-template-columns:repeat(5,1fr); gap:7px; max-width:310px; margin:0 auto 14px; }
+  .flash-cell{
+    aspect-ratio:1; border-radius:6px; border:1.5px solid var(--sapin); background:var(--bg-panel-2);
+    display:flex; align-items:center; justify-content:center; font-size:18px; color:var(--or-bright);
+    cursor:pointer; touch-action:manipulation; user-select:none;
+  }
+  .flash-cell.shown{ background:rgba(201,162,39,.3); border-color:var(--or); }
+  .flash-cell.picked{ border-color:var(--sapin-light); opacity:.4; }
+  .flash-cell.wrong{ border-color:var(--rouge-bright); background:rgba(156,43,38,.25); }
+  .flash-status{ text-align:center; font-size:12px; color:var(--dim); margin-bottom:10px; }
+
+  /* synchronisation */
+  .sync-wrap{ text-align:center; margin-bottom:14px; }
+  .sync-circle{
+    width:90px; height:90px; border-radius:50%; margin:0 auto 14px;
+    background:radial-gradient(circle, rgba(201,162,39,.35), rgba(201,162,39,.05));
+    border:2px solid var(--or); animation:pulseCircle 1.4s ease-in-out infinite;
+  }
+  @keyframes pulseCircle{ 0%,100%{ transform:scale(1); } 50%{ transform:scale(1.3); } }
+  .sync-streak{ font-size:12px; color:var(--dim); margin-bottom:8px; }
+
+  /* devinette (logique) */
+  .riddle{
+    font-size:13.5px; color:var(--creme); font-style:italic; line-height:1.7;
+    background:var(--bg-panel-2); border-left:2px solid var(--or); padding:12px 14px;
+    margin-bottom:14px; text-align:justify;
+  }
+
+  /* frappe rapide */
+  .typing-target{
+    font-size:20px; letter-spacing:.15em; text-align:center; color:var(--or-bright);
+    background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:6px;
+    padding:14px; margin-bottom:12px;
+  }
+  .typing-timer{ height:8px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:4px; overflow:hidden; margin-bottom:12px; }
+  .typing-timer-fill{ height:100%; width:100%; background:var(--or); transition:width .05s linear; }
+
+  @media (prefers-reduced-motion: reduce){ .sync-circle{ animation:none; } }
+</style>
+</head>
+<body>
+
+<div class="snow" id="snow"></div>
+
+<div class="terminal">
+  <div class="titlebar">
+    <span class="dot r"></span><span class="dot o"></span><span class="dot"></span>
+    LUTYN-OS // LIEN DE DONNÉES → COMMANDANT // SESSION 03
+  </div>
+
+  <div class="content">
+    <div class="wordmark">LUTYN</div>
+    <div class="subtitle">Journal de bord — Jour 3</div>
+    <div class="special-tag">✦ ÉPISODE SPÉCIAL</div>
+
+    <div class="narrative">Pendant une maintenance de routine des archives, LUTYN tombe sur un fichier qu'aucun protocole ne référence. Il est plus ancien que le reste, plus lourdement chiffré aussi — comme si quelqu'un, un jour, avait tenu à ce qu'il résiste au temps. LUTYN n'a jamais rien lu de tel. Ça la perturbe un peu. Elle aime bien quand les fichiers restent des fichiers.</div>
+
+    <div class="mission">
+      <strong>MISSION</strong> — <span id="missionText"></span>
+    </div>
+
+    <div class="ship-diagram" id="shipDiagram"></div>
+
+    <div class="start-container" id="startContainer">
+      <button class="start-btn" onclick="LUTYN.startMission()">▶ Démarrer la mission du jour</button>
+    </div>
+
+    <!-- ÉPREUVE 1 : MÉMOIRE ÉCLAIR -->
+    <div class="step" id="step1">
+      <div class="step-label">Verrou 1 / 4</div>
+      <div class="step-title">Mémoire éclair</div>
+      <div class="instructions">Une grille de symboles va s'afficher brièvement, puis se cacher. Mémorise la position des 5 symboles dorés (✦), puis clique sur toutes les cases correspondantes une fois la grille vide. Une seule erreur, et il faut recommencer.</div>
+      <div class="flash-status" id="flashStatus">Clique sur "Lancer" pour afficher la grille.</div>
+      <div class="flash-grid" id="flashGrid"></div>
+      <div class="row center"><button class="validate-btn" id="flashStartBtn" onclick="startFlash()">Lancer</button></div>
+      <div class="feedback" id="feedback1"></div>
+    </div>
+
+    <!-- ÉPREUVE 2 : SYNCHRONISATION -->
+    <div class="step" id="step2">
+      <div class="step-label">Verrou 2 / 4</div>
+      <div class="step-title">Synchronisation</div>
+      <div class="instructions">Le cercle pulse à un rythme régulier. Clique sur "Synchroniser" exactement quand il est au plus grand. Il faut 3 réussites d'affilée — une erreur remet le compteur à zéro.</div>
+      <div class="sync-wrap">
+        <div class="sync-circle" id="syncCircle"></div>
+        <div class="sync-streak">Série actuelle : <b id="syncStreak">0</b> / 3</div>
+      </div>
+      <div class="row center"><button class="validate-btn" onclick="checkSync()">Synchroniser</button></div>
+      <div class="feedback" id="feedback2"></div>
+    </div>
+
+    <!-- ÉPREUVE 3 : DEVINETTE (logique) -->
+    <div class="step" id="step3">
+      <div class="step-label">Verrou 3 / 4</div>
+      <div class="step-title">Devinette de sécurité</div>
+      <div class="instructions">Le troisième verrou attend un nombre, pas un mot. Lis la devinette et réponds.</div>
+      <div class="riddle">« Je n'ai ni voix ni visage, mais je marque le jour où deux trajectoires, parmi des milliards, ont fini par se croiser pour de bon — pas la première rencontre, mais celle qui a tout changé. Quel est mon nombre ? »</div>
+      <div class="row">
+        <input type="text" id="riddleInput" placeholder="un nombre">
+        <button class="validate-btn" onclick="checkRiddle()">Valider</button>
+      </div>
+      <div class="feedback" id="feedback3"></div>
+    </div>
+
+    <!-- ÉPREUVE 4 : FRAPPE RAPIDE -->
+    <div class="step" id="step4">
+      <div class="step-label">Verrou 4 / 4</div>
+      <div class="step-title">Frappe rapide</div>
+      <div class="instructions">Le dernier verrou affiche un court code d'accès. Retape-le exactement, le plus vite possible, avant la fin du minuteur.</div>
+      <div class="typing-target" id="typingTarget">— — — —</div>
+      <div class="typing-timer"><div class="typing-timer-fill" id="typingTimerFill"></div></div>
+      <div class="row">
+        <input type="text" id="typingInput" placeholder="retape le code" disabled>
+        <button class="validate-btn" id="typingStartBtn" onclick="startTyping()">Lancer</button>
+      </div>
+      <div class="feedback" id="feedback4"></div>
+    </div>
+
+    <!-- ASSEMBLAGE FINAL -->
+    <div class="final" id="finalBlock">
+      <div class="step-label">Assemblage</div>
+      <div class="step-title">Quatre verrous levés</div>
+      <div class="instructions">Colle les 4 fragments bout à bout, sans espace ni tiret, et saisis le tout.</div>
+      <div class="fragments" id="fragments"></div>
+      <div class="row">
+        <input type="text" id="inputFinal" placeholder="code complet, sans espaces">
+        <button class="validate-btn" onclick="checkFinal()">Ouvrir le fichier</button>
+      </div>
+      <div class="feedback" id="feedbackFinal"></div>
+
+      <div class="photo-frame" id="photoFrame">
+        <img src="images/photo-jour3.jpg" alt="Souvenir" onerror="this.parentElement.querySelector('.photo-fallback').style.display='block'; this.style.display='none';">
+        <div class="photo-fallback">📷 Emplacement réservé à une photo — place un fichier nommé exactement <strong style="color:var(--or-bright);">photo-jour3.jpg</strong> dans le dossier images.</div>
+        <div class="photo-caption">Fichier archive — une carte du ciel, figée à une date qu'aucun journal de bord ne mentionne. Statut : inexplicablement chaleureux.</div>
+        <div class="lutyn-reaction">LUTYN n'a aucune ligne de code prévue pour ce qu'elle ressent en affichant cette image. Elle la classe, faute de mieux, dans un nouveau dossier qu'elle vient de créer à l'instant : <em>"À ne surtout pas supprimer."</em> Elle commence, sans le formuler ainsi, à comprendre pourquoi on garde certaines choses.</div>
+      </div>
+    </div>
+
+    <div class="code-reveal" id="codeReveal">
+      <div class="label">Code de déverrouillage — Jour 4</div>
+      <div class="code">ANCRE-21-3-07</div>
+      <div class="hint">Le fichier est ouvert, la photo classée dans un dossier qui n'existait pas hier. LUTYN ne saurait pas dire pourquoi ce jour compte plus que les autres — mais elle a remarqué qu'il compte.</div>
+      <div class="index-return"><a class="index-btn" href="index.html#jour4">↩ Retour à l'index</a></div>
+    </div>
+  </div>
+
+  <div class="footer-bar">
+    <span class="day-tag">03 / 25 — ✦</span>
+    <button class="reset-btn" onclick="resetAll()">↺ Réinitialiser</button>
+  </div>
+</div>
+
+<script src="js/lutyn-shared.js"></script>
+<script>
+LUTYN.initSnow(18);
+LUTYN.renderShip(['nav','comm','vital','propulsion','pont'], null);
+LUTYN.typeMission(`L'épisode d'aujourd'hui est plus long que les précédents : quatre verrous protègent ce fichier archive, et il faudra les lever un par un pour découvrir ce qu'il contient vraiment. Comme toujours, un code t'attend à la fin pour ouvrir demain.`);
+
+// ─── Verrou 1 : mémoire éclair ────────────────────────────
+const FLASH_SIZE = 25;       // grille 5×5
+const FLASH_TARGETS = 5;     // nombre d'étoiles dorées à retrouver
+const FLASH_SHOW_MS = 2500;  // durée d'affichage avant que la grille se cache
+let flashTargets = [];
+let flashFound = 0;
+let flashRevealed = false;
+
+function buildFlashGrid(){
+  const grid = document.getElementById('flashGrid');
+  grid.innerHTML = '';
+  for(let i=0;i<FLASH_SIZE;i++){
+    const cell = document.createElement('div');
+    cell.className = 'flash-cell';
+    cell.dataset.index = i;
+    cell.onclick = () => pickFlash(i);
+    grid.appendChild(cell);
+  }
+}
+buildFlashGrid();
+
+function startFlash(){
+  document.getElementById('flashStartBtn').style.display = 'none';
+  // Tirage de FLASH_TARGETS cases distinctes
+  const pool = [...Array(FLASH_SIZE).keys()];
+  for(let k = pool.length - 1; k > 0; k--){
+    const j = Math.floor(Math.random() * (k + 1));
+    [pool[k], pool[j]] = [pool[j], pool[k]];
+  }
+  flashTargets = pool.slice(0, FLASH_TARGETS);
+  flashFound = 0;
+  flashRevealed = false;
+  document.getElementById('feedback1').textContent = '';
+  const cells = document.querySelectorAll('.flash-cell');
+  cells.forEach(c => { c.classList.remove('wrong','picked','shown'); c.textContent = ''; });
+  flashTargets.forEach(t => { cells[t].classList.add('shown'); cells[t].textContent = '✦'; });
+  document.getElementById('flashStatus').textContent = 'Mémorise les ' + FLASH_TARGETS + ' positions...';
+
+  setTimeout(() => {
+    cells.forEach(c => { c.classList.remove('shown'); c.textContent = ''; });
+    flashRevealed = true;
+    document.getElementById('flashStatus').textContent = 'Retrouve les cases dorées : 0 / ' + FLASH_TARGETS;
+  }, FLASH_SHOW_MS);
+}
+
+function pickFlash(i){
+  if(!flashRevealed) return;
+  const cells = document.querySelectorAll('.flash-cell');
+  if(cells[i].classList.contains('picked')) return; // déjà trouvée
+  if(flashTargets.includes(i)){
+    cells[i].classList.add('picked');
+    cells[i].textContent = '✦';
+    flashFound++;
+    document.getElementById('flashStatus').textContent = 'Retrouve les cases dorées : ' + flashFound + ' / ' + FLASH_TARGETS;
+    if(flashFound < FLASH_TARGETS) return;
+    flashRevealed = false;
+    const fb = document.getElementById('feedback1');
+    fb.textContent = '✔ Les ' + FLASH_TARGETS + ' cases retrouvées. Fragment récupéré : ANCRE';
+    fb.className = 'feedback ok';
+    document.getElementById('step1').classList.add('done');
+    LUTYN.revealStep('step2');
+    LUTYN.scrollToEl('step2');
+  } else {
+    cells[i].classList.add('wrong');
+    const fb = document.getElementById('feedback1');
+    fb.textContent = '✘ Ce n\'était pas la bonne case. Relance.';
+    fb.className = 'feedback err';
+    flashRevealed = false;
+    document.getElementById('flashStartBtn').style.display = 'inline-block';
+    document.getElementById('flashStartBtn').textContent = 'Réessayer';
+  }
+}
+
+// ─── Verrou 2 : synchronisation ───────────────────────────
+const SYNC_PERIOD = 1400;
+let syncStart = performance.now();
+let syncStreak = 0;
+
+function checkSync(){
+  const elapsed = (performance.now() - syncStart) % SYNC_PERIOD;
+  const peak = SYNC_PERIOD / 2;
+  const tolerance = 160;
+  const fb = document.getElementById('feedback2');
+
+  if(Math.abs(elapsed - peak) < tolerance){
+    syncStreak++;
+    document.getElementById('syncStreak').textContent = syncStreak;
+    if(syncStreak >= 3){
+      fb.textContent = '✔ Synchronisation complète. Fragment récupéré : 21';
+      fb.className = 'feedback ok';
+      document.getElementById('step2').classList.add('done');
+      LUTYN.revealStep('step3');
+      LUTYN.scrollToEl('step3');
+    } else {
+      fb.textContent = '✔ Synchronisé (' + syncStreak + '/3).';
+      fb.className = 'feedback ok';
+    }
+  } else {
+    syncStreak = 0;
+    document.getElementById('syncStreak').textContent = '0';
+    fb.textContent = '✘ Pas encore en phase. Regarde le cercle et réessaie.';
+    fb.className = 'feedback err';
+  }
+}
+
+// ─── Verrou 3 : devinette (logique) ───────────────────────
+function checkRiddle(){
+  const val = document.getElementById('riddleInput').value.trim();
+  const fb = document.getElementById('feedback3');
+  if(val === '3'){
+    fb.textContent = '✔ Réponse acceptée. Fragment récupéré : 3';
+    fb.className = 'feedback ok';
+    document.getElementById('step3').classList.add('done');
+    LUTYN.revealStep('step4');
+    LUTYN.scrollToEl('step4');
+  } else {
+    fb.textContent = '✘ Ce n\'est pas ce nombre-là. Relis la devinette lentement.';
+    fb.className = 'feedback err';
+  }
+}
+
+// ─── Verrou 4 : frappe rapide ──────────────────────────────
+const TYPING_WORD = 'ORBITE7';
+const TYPING_DURATION = 6000;
+let typingTimerInterval, typingDeadline;
+
+function startTyping(){
+  document.getElementById('typingStartBtn').style.display = 'none';
+  const input = document.getElementById('typingInput');
+  input.disabled = false;
+  input.value = '';
+  input.focus();
+  document.getElementById('typingTarget').textContent = TYPING_WORD;
+  typingDeadline = performance.now() + TYPING_DURATION;
+
+  typingTimerInterval = setInterval(() => {
+    const remaining = typingDeadline - performance.now();
+    const pct = Math.max(0, (remaining / TYPING_DURATION) * 100);
+    document.getElementById('typingTimerFill').style.width = pct + '%';
+    if(remaining <= 0){
+      clearInterval(typingTimerInterval);
+      finishTyping(false);
+    }
+  }, 50);
+
+  input.oninput = () => {
+    if(input.value.trim().toUpperCase() === TYPING_WORD){
+      clearInterval(typingTimerInterval);
+      finishTyping(true);
+    }
+  };
+}
+
+function finishTyping(success){
+  const input = document.getElementById('typingInput');
+  input.disabled = true;
+  const fb = document.getElementById('feedback4');
+  if(success){
+    fb.textContent = '✔ Code retapé à temps. Fragment récupéré : 07';
+    fb.className = 'feedback ok';
+    document.getElementById('step4').classList.add('done');
+    showFinal();
+    LUTYN.scrollToEl('finalBlock');
+  } else {
+    fb.textContent = '✘ Trop lent — le minuteur est arrivé à zéro. Réessaie.';
+    fb.className = 'feedback err';
+    document.getElementById('typingStartBtn').style.display = 'inline-block';
+    document.getElementById('typingStartBtn').textContent = 'Réessayer';
+  }
+}
+
+function showFinal(){
+  document.getElementById('fragments').innerHTML =
+    '<span class="fragment">ANCRE</span><span class="fragment">21</span><span class="fragment">3</span><span class="fragment">07</span>';
+  document.getElementById('finalBlock').classList.add('visible');
+}
+
+function checkFinal(){
+  const val = document.getElementById('inputFinal').value.trim().toUpperCase().replace(/[\s-]/g,'');
+  const fb = document.getElementById('feedbackFinal');
+  if(val === 'ANCRE21307'){
+    fb.textContent = '✔ Fichier déverrouillé.';
+    fb.className = 'feedback ok';
+    document.getElementById('photoFrame').classList.add('visible');
+    document.getElementById('codeReveal').classList.add('visible');
+  } else {
+    fb.textContent = '✘ Code refusé. Relis les quatre fragments ci-dessus.';
+    fb.className = 'feedback err';
+  }
+}
+
+function resetAll(){
+  document.getElementById('flashStartBtn').style.display = 'inline-block';
+  document.getElementById('flashStartBtn').textContent = 'Lancer';
+  document.getElementById('flashStatus').textContent = 'Clique sur "Lancer" pour afficher la grille.';
+  flashRevealed = false;
+  flashTargets = [];
+  flashFound = 0;
+  buildFlashGrid();
+  document.getElementById('feedback1').textContent = '';
+  document.getElementById('step1').classList.remove('done');
+
+  document.getElementById('step2').classList.remove('visible','done');
+  syncStreak = 0;
+  document.getElementById('syncStreak').textContent = '0';
+  document.getElementById('feedback2').textContent = '';
+
+  document.getElementById('step3').classList.remove('visible','done');
+  document.getElementById('riddleInput').value = '';
+  document.getElementById('feedback3').textContent = '';
+
+  document.getElementById('step4').classList.remove('visible','done');
+  clearInterval(typingTimerInterval);
+  document.getElementById('typingStartBtn').style.display = 'inline-block';
+  document.getElementById('typingStartBtn').textContent = 'Lancer';
+  document.getElementById('typingTarget').textContent = '— — — —';
+  document.getElementById('typingTimerFill').style.width = '100%';
+  document.getElementById('typingInput').value = '';
+  document.getElementById('typingInput').disabled = true;
+  document.getElementById('feedback4').textContent = '';
+
+  document.getElementById('finalBlock').classList.remove('visible');
+  document.getElementById('feedbackFinal').textContent = '';
+  document.getElementById('inputFinal').value = '';
+  document.getElementById('photoFrame').classList.remove('visible');
+  document.getElementById('codeReveal').classList.remove('visible');
+}
+</script>
+
+</body>
+</html>

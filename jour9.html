@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LUTYN — Jour 9</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/lutyn-shared.css">
+<style>
+  /* ─ styles propres au Jour 9 (Acte II) ─ */
+
+  /* tracé de trajectoire */
+  .trace-wrap{ background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:6px; margin-bottom:10px; overflow:hidden; }
+  .trace-wrap svg{ width:100%; height:auto; display:block; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; cursor:crosshair; }
+  .trace-corridor{ fill:none; stroke:rgba(47,107,80,.28); stroke-width:46; stroke-linecap:round; stroke-linejoin:round; }
+  .trace-corridor.hit{ stroke:rgba(156,43,38,.35); }
+  .trace-center{ fill:none; stroke:var(--sapin-light); stroke-width:1.2; stroke-dasharray:5 6; opacity:.8; }
+  .trace-done{ fill:none; stroke:var(--or); stroke-width:3; stroke-linecap:round; }
+  .trace-start{ fill:rgba(201,162,39,.25); stroke:var(--or); stroke-width:1.5; }
+  .trace-end{ fill:rgba(193,68,60,.25); stroke:var(--rouge-bright); stroke-width:1.5; }
+  .trace-dot{ fill:var(--or-bright); filter:drop-shadow(0 0 5px rgba(227,192,79,.9)); }
+  .trace-text{ font-family:var(--font-mono); font-size:11px; fill:var(--dim); letter-spacing:.08em; }
+  .trace-status{ text-align:center; font-size:12px; color:var(--dim); margin-bottom:6px; }
+  .trace-status b{ color:var(--or-bright); }
+
+  /* poussée moteur */
+  .thrust-track{ position:relative; height:30px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:4px; overflow:hidden; margin-bottom:8px; }
+  .thrust-zone{ position:absolute; top:0; bottom:0; left:55%; width:20%; background:rgba(201,162,39,.28); border-left:1px solid var(--or); border-right:1px solid var(--or); }
+  .thrust-fill{ position:absolute; top:6px; bottom:6px; left:0; width:50%; background:var(--sapin-light); border-radius:0 3px 3px 0; }
+  .thrust-fill.in-zone{ background:var(--or-bright); }
+  .thrust-fill.hot{ background:var(--rouge-bright); }
+  .thrust-labels{ display:flex; justify-content:space-between; font-size:10px; color:var(--dim); letter-spacing:.06em; margin-bottom:12px; }
+  .thrust-progress{ height:8px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:4px; overflow:hidden; margin-bottom:12px; }
+  .thrust-progress-fill{ height:100%; width:0%; background:var(--or); }
+  .thrust-btn{
+    width:100%; padding:26px 10px; border-radius:6px; text-align:center;
+    font-family:var(--font-mono); font-weight:700; font-size:15px; letter-spacing:.12em;
+    cursor:pointer; border:1px solid var(--or); background:rgba(201,162,39,.15); color:var(--or-bright);
+    touch-action:manipulation; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+  }
+  .thrust-btn:active{ background:rgba(201,162,39,.32); }
+  .thrust-btn:disabled{ opacity:.35; cursor:not-allowed; }
+
+  /* réflexes */
+  .reflex-btn{
+    width:100%; padding:34px 10px; border-radius:6px; text-align:center;
+    font-family:var(--font-mono); font-weight:700; font-size:15px; letter-spacing:.08em;
+    cursor:pointer; border:1px solid var(--sapin); background:var(--bg-panel-2); color:var(--dim); transition:.15s;
+    touch-action:manipulation; user-select:none; -webkit-user-select:none;
+  }
+  .reflex-btn.waiting{ background:rgba(156,43,38,.15); border-color:var(--rouge); color:var(--rouge-bright); }
+  .reflex-btn.go{ background:rgba(201,162,39,.2); border-color:var(--or); color:var(--or-bright); }
+  .reflex-btn.done{ border-color:var(--sapin-light); color:var(--sapin-light); cursor:default; }
+  .reflex-btn.idle:hover{ border-color:var(--or); }
+  .reflex-count{ text-align:center; font-size:12px; color:var(--dim); margin-bottom:10px; }
+  .reflex-count b{ color:var(--or-bright); }
+
+  /* en-tête décodé */
+  .header-reveal{ display:none; margin-top:14px; padding:12px 14px; border:1px solid var(--or); border-radius:4px; background:rgba(201,162,39,.06); font-size:12px; line-height:1.8; }
+  .header-reveal.visible{ display:block; }
+  .header-reveal .k{ color:var(--dim); display:inline-block; min-width:170px; }
+  .header-reveal .v{ color:var(--or-bright); }
+</style>
+</head>
+<body>
+
+<div class="snow" id="snow"></div>
+
+<div class="terminal">
+  <div class="titlebar">
+    <span class="dot r"></span><span class="dot o"></span><span class="dot"></span>
+    LUTYN-OS // LIEN DE DONNÉES → COMMANDANT // SESSION 09
+  </div>
+
+  <div class="content">
+    <div class="wordmark">LUTYN</div>
+    <div class="subtitle">Journal de bord — Jour 9</div>
+    <div class="act-tag">ACTE II — LE VOYAGE</div>
+
+    <div class="narrative">Le signal capté hier n'a pas cessé. LUTYN a passé la nuit — si l'on peut appeler ainsi une période pendant laquelle rien ne dort — à calculer une trajectoire pour le rejoindre. Le résultat tient en une phrase : c'est loin. Et avant d'aller loin, il faut sortir de la zone de dérive, un couloir de débris dans lequel le vaisseau tourne en rond depuis le crash. Pour la première fois depuis son réveil, LUTYN ne répare plus son vaisseau. Elle va s'en servir. À bord, toujours personne d'autre qu'elle ; aux commandes, à distance, toujours toi.</div>
+
+    <div class="mission">
+      <strong>MISSION</strong> — <span id="missionText"></span>
+    </div>
+
+    <div class="trip-map" id="tripMap"></div>
+
+    <div class="start-container" id="startContainer">
+      <button class="start-btn" onclick="LUTYN.startMission()">▶ Démarrer la mission du jour</button>
+    </div>
+
+    <!-- ÉPREUVE 1 : TRACÉ DE TRAJECTOIRE -->
+    <div class="step" id="step1">
+      <div class="step-label">Épreuve 1 / 3</div>
+      <div class="step-title">Sortie de la zone de dérive</div>
+      <div class="instructions">Pose ton doigt (ou ta souris, bouton enfoncé) sur le point doré, puis guide le vaisseau jusqu'au point rouge en restant dans le couloir dégagé, sans lever le doigt. Si tu sors du couloir ou si tu lâches en route, les débris te renvoient au départ.</div>
+      <div class="trace-status" id="traceStatus">Progression : <b id="tracePct">0</b> %</div>
+      <div class="trace-wrap">
+        <svg id="traceSvg" viewBox="0 0 600 230" xmlns="http://www.w3.org/2000/svg">
+          <path id="traceCorridor" class="trace-corridor" d="M40,185 C120,185 120,45 215,50 S330,195 405,165 S500,40 560,55"/>
+          <path class="trace-center" d="M40,185 C120,185 120,45 215,50 S330,195 405,165 S500,40 560,55"/>
+          <path id="traceDone" class="trace-done" d="M40,185 C120,185 120,45 215,50 S330,195 405,165 S500,40 560,55"/>
+          <circle class="trace-start" cx="40" cy="185" r="16"/>
+          <circle class="trace-end" cx="560" cy="55" r="16"/>
+          <text class="trace-text" x="40" y="222" text-anchor="middle">DÉPART</text>
+          <text class="trace-text" x="560" y="22" text-anchor="middle">SORTIE</text>
+          <circle id="traceDot" class="trace-dot" cx="40" cy="185" r="8"/>
+        </svg>
+      </div>
+      <div class="feedback" id="feedback1"></div>
+    </div>
+
+    <!-- ÉPREUVE 2 : POUSSÉE MOTEUR -->
+    <div class="step" id="step2">
+      <div class="step-label">Épreuve 2 / 3</div>
+      <div class="step-title">Allumage des moteurs</div>
+      <div class="instructions">Les moteurs n'ont pas tourné depuis le crash : la poussée retombe toute seule. Tapote le bouton « POUSSÉE » pour garder la jauge dans la zone dorée, jusqu'à cumuler 5 secondes dedans. Trop de poussée fait surchauffer les moteurs (zone rouge, tout à droite) et il faudra recommencer. Tu as 25 secondes.</div>
+      <div class="thrust-track"><div class="thrust-zone"></div><div class="thrust-fill" id="thrustFill"></div></div>
+      <div class="thrust-labels"><span>CALÉ</span><span>RÉGIME DE CROISIÈRE</span><span style="color:var(--rouge-bright)">SURCHAUFFE</span></div>
+      <div class="thrust-progress"><div class="thrust-progress-fill" id="thrustProgress"></div></div>
+      <button class="thrust-btn" id="thrustBtn" disabled>POUSSÉE</button>
+      <div class="row center"><button class="validate-btn" id="thrustStartBtn" onclick="startThrust()">Allumer les moteurs</button></div>
+      <div class="feedback" id="feedback2"></div>
+    </div>
+
+    <!-- ÉPREUVE 3 : RÉFLEXES (3 paquets) -->
+    <div class="step" id="step3">
+      <div class="step-label">Épreuve 3 / 3</div>
+      <div class="step-title">Décodage de l'en-tête</div>
+      <div class="instructions">L'en-tête du signal arrive en trois paquets très brefs. Clique sur « Écouter » : le bouton s'allume en doré à l'arrivée de chaque paquet, sans prévenir. Clique dessus dès qu'il s'allume, trois fois de suite. Un clic trop tôt ou trop lent, et le décodage reprend au premier paquet.</div>
+      <div class="reflex-count">Paquets captés : <b id="reflexCount">0</b> / 3</div>
+      <div class="reflex-btn idle" id="reflexBtn" onclick="reflexAction()">Écouter</div>
+      <div class="header-reveal" id="headerReveal">
+        <div><span class="k">PAQUET 1 — ÉMETTEUR</span><span class="v">Navette civile, une place</span></div>
+        <div><span class="k">PAQUET 2 — NOM</span><span class="v">2LOY (inconnue des registres)</span></div>
+        <div><span class="k">PAQUET 3 — ÉTAT</span><span class="v">En panne, balise de détresse active</span></div>
+      </div>
+      <div class="feedback" id="feedback3"></div>
+    </div>
+
+    <!-- ASSEMBLAGE FINAL -->
+    <div class="final" id="finalBlock">
+      <div class="step-label">Assemblage</div>
+      <div class="step-title">Fragments récupérés</div>
+      <div class="instructions">Colle les 3 fragments bout à bout, sans espace ni tiret, et saisis le tout.</div>
+      <div class="fragments" id="fragments"></div>
+      <div class="row">
+        <input type="text" id="inputFinal" placeholder="code complet, sans espaces" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+        <button class="validate-btn" onclick="checkFinal()">Déverrouiller</button>
+      </div>
+      <div class="feedback" id="feedbackFinal"></div>
+    </div>
+
+    <div class="code-reveal" id="codeReveal">
+      <div class="label">Code de déverrouillage — Jour 10</div>
+      <div class="code">CAP-48-2LOY</div>
+      <div class="hint">Le vaisseau a quitté la zone de dérive, les moteurs tiennent la cadence, et le signal a enfin un nom : 2LOY, une navette civile qu'aucun registre ne connaît, en panne quelque part à 48 unités astronomiques d'ici. LUTYN a vérifié : ce chiffre en tête de l'immatriculation ne correspond à aucune convention qu'elle connaisse. Ça ne l'avance à rien, mais elle tenait à le signaler.</div>
+      <div class="index-return"><a class="index-btn" href="index.html#jour10">↩ Retour à l'index</a></div>
+    </div>
+  </div>
+
+  <div class="footer-bar">
+    <span class="day-tag">09 / 25</span>
+    <button class="reset-btn" onclick="resetAll()">↺ Réinitialiser</button>
+  </div>
+</div>
+
+<script src="js/lutyn-shared.js"></script>
+<script>
+LUTYN.initSnow();
+// Acte II — Jour 9 : le vaisseau est encore au point de départ (étape 0) ; la destination n'est pas encore identifiée
+const MAP_CAPTION = 'Point de départ : le vaisseau quitte aujourd\'hui la zone de dérive, cap sur la source du signal.';
+LUTYN.renderMap(0, MAP_CAPTION, 'tripMap', 'SIGNAL');
+LUTYN.typeMission(`Aide LUTYN à sortir de la zone de dérive sans percuter de débris, à rallumer des moteurs qui ont perdu l'habitude de servir, puis à décoder l'en-tête du signal pour savoir enfin qui appelle. Trois épreuves, trois fragments, et un code pour ouvrir l'épisode de demain.`);
+
+// ─── Épreuve 1 : tracé de trajectoire ───────────────────────
+const TRACE_SAMPLES = 240;
+const TRACE_HALF_WIDTH = 23;   // demi-largeur du couloir (unités du viewBox), = stroke-width / 2
+const TRACE_START_RADIUS = 26; // tolérance pour poser le doigt sur le départ
+let tracePts = [], traceLen = 0;
+let traceActive = false, traceProgress = 0, traceDone = false;
+
+(function initTrace(){
+  const svg = document.getElementById('traceSvg');
+  const corridor = document.getElementById('traceCorridor');
+  const donePath = document.getElementById('traceDone');
+  traceLen = corridor.getTotalLength();
+  for(let i = 0; i < TRACE_SAMPLES; i++){
+    const p = corridor.getPointAtLength(traceLen * i / (TRACE_SAMPLES - 1));
+    tracePts.push([p.x, p.y]);
+  }
+  donePath.style.strokeDasharray = traceLen + ' ' + traceLen;
+  donePath.style.strokeDashoffset = traceLen;
+
+  function toSvg(e){
+    const pt = svg.createSVGPoint();
+    pt.x = e.clientX; pt.y = e.clientY;
+    const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+    return [p.x, p.y];
+  }
+
+  svg.addEventListener('pointerdown', (e) => {
+    if(traceDone) return;
+    const p = toSvg(e);
+    if(Math.hypot(p[0] - tracePts[0][0], p[1] - tracePts[0][1]) > TRACE_START_RADIUS) return;
+    traceActive = true;
+    traceProgress = 0;
+    document.getElementById('feedback1').textContent = '';
+    document.getElementById('traceCorridor').classList.remove('hit');
+    svg.setPointerCapture(e.pointerId);
+    moveTrace(p);
+  });
+  svg.addEventListener('pointermove', (e) => {
+    if(!traceActive) return;
+    moveTrace(toSvg(e));
+  });
+  const release = (e) => {
+    if(svg.hasPointerCapture(e.pointerId)) svg.releasePointerCapture(e.pointerId);
+    if(traceActive && !traceDone) failTrace('✘ Tu as lâché en route — les débris te renvoient au départ.');
+  };
+  svg.addEventListener('pointerup', release);
+  svg.addEventListener('pointercancel', release);
+})();
+
+function moveTrace(p){
+  // On ne cherche le point le plus proche qu'autour de la progression actuelle : impossible de couper à travers les débris
+  const from = Math.max(0, traceProgress - 20);
+  const to = Math.min(TRACE_SAMPLES - 1, traceProgress + 30); // marge pour les gestes rapides
+  let best = -1, bestDist = Infinity;
+  for(let i = from; i <= to; i++){
+    const d = Math.hypot(p[0] - tracePts[i][0], p[1] - tracePts[i][1]);
+    if(d < bestDist){ bestDist = d; best = i; }
+  }
+  if(bestDist > TRACE_HALF_WIDTH){
+    failTrace('✘ Sortie du couloir — collision avec un débris. Retour au départ.');
+    return;
+  }
+  traceProgress = Math.max(traceProgress, best);
+  const dot = document.getElementById('traceDot');
+  dot.setAttribute('cx', p[0]);
+  dot.setAttribute('cy', p[1]);
+  const frac = traceProgress / (TRACE_SAMPLES - 1);
+  document.getElementById('traceDone').style.strokeDashoffset = traceLen * (1 - frac);
+  document.getElementById('tracePct').textContent = Math.round(frac * 100);
+
+  if(traceProgress >= TRACE_SAMPLES - 3){
+    traceActive = false;
+    traceDone = true;
+    dot.setAttribute('cx', tracePts[TRACE_SAMPLES - 1][0]);
+    dot.setAttribute('cy', tracePts[TRACE_SAMPLES - 1][1]);
+    document.getElementById('tracePct').textContent = '100';
+    const fb = document.getElementById('feedback1');
+    fb.textContent = '✔ Zone de dérive quittée, cap verrouillé. Fragment récupéré : CAP';
+    fb.className = 'feedback ok';
+    document.getElementById('step1').classList.add('done');
+    LUTYN.revealStep('step2');
+    LUTYN.scrollToEl('step2');
+  }
+}
+
+function resetTraceVisual(){
+  traceProgress = 0;
+  const dot = document.getElementById('traceDot');
+  dot.setAttribute('cx', tracePts[0][0]);
+  dot.setAttribute('cy', tracePts[0][1]);
+  document.getElementById('traceDone').style.strokeDashoffset = traceLen;
+  document.getElementById('tracePct').textContent = '0';
+}
+
+function failTrace(msg){
+  traceActive = false;
+  const fb = document.getElementById('feedback1');
+  fb.textContent = msg;
+  fb.className = 'feedback err';
+  document.getElementById('traceCorridor').classList.add('hit');
+  setTimeout(() => document.getElementById('traceCorridor').classList.remove('hit'), 400);
+  resetTraceVisual();
+}
+
+// ─── Épreuve 2 : poussée moteur ─────────────────────────────
+const THRUST_DECAY = 26;        // % perdus par seconde
+const THRUST_KICK = 7.5;        // % gagnés par tapotement
+const THRUST_ZONE = [55, 75];   // zone dorée (en %)
+const THRUST_OVERHEAT = 96;     // au-delà : surchauffe
+const THRUST_GOAL = 5000;       // ms cumulées dans la zone
+const THRUST_LIMIT = 25000;     // ms au total
+let thrustLevel = 50, thrustInZone = 0, thrustElapsed = 0;
+let thrustRunning = false, thrustLast = 0, thrustRaf = null;
+
+document.getElementById('thrustBtn').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  if(!thrustRunning) return;
+  thrustLevel += THRUST_KICK;
+});
+
+function startThrust(){
+  thrustLevel = 50; thrustInZone = 0; thrustElapsed = 0;
+  thrustRunning = true;
+  thrustLast = performance.now();
+  document.getElementById('thrustStartBtn').style.display = 'none';
+  document.getElementById('thrustBtn').disabled = false;
+  document.getElementById('feedback2').textContent = '';
+  thrustRaf = requestAnimationFrame(thrustTick);
+}
+
+function thrustTick(now){
+  if(!thrustRunning) return;
+  const dt = Math.min(100, now - thrustLast); // évite un saut si l'onglet a été mis en arrière-plan
+  thrustLast = now;
+  thrustElapsed += dt;
+  thrustLevel = Math.max(0, thrustLevel - THRUST_DECAY * dt / 1000);
+
+  const inZone = thrustLevel >= THRUST_ZONE[0] && thrustLevel <= THRUST_ZONE[1];
+  if(inZone) thrustInZone += dt;
+
+  const fill = document.getElementById('thrustFill');
+  fill.style.width = Math.min(100, thrustLevel) + '%';
+  fill.className = 'thrust-fill' + (inZone ? ' in-zone' : (thrustLevel > THRUST_ZONE[1] + 10 ? ' hot' : ''));
+  document.getElementById('thrustProgress').style.width = Math.min(100, thrustInZone / THRUST_GOAL * 100) + '%';
+
+  if(thrustLevel >= THRUST_OVERHEAT){ endThrust(false, '✘ Surchauffe — les moteurs se sont mis en sécurité. Relance, avec un peu plus de retenue.'); return; }
+  if(thrustInZone >= THRUST_GOAL){ endThrust(true); return; }
+  if(thrustElapsed >= THRUST_LIMIT){ endThrust(false, '✘ Trop long — la fenêtre d\'allumage est passée. Relance.'); return; }
+  thrustRaf = requestAnimationFrame(thrustTick);
+}
+
+function endThrust(success, msg){
+  thrustRunning = false;
+  cancelAnimationFrame(thrustRaf);
+  document.getElementById('thrustBtn').disabled = true;
+  const fb = document.getElementById('feedback2');
+  if(success){
+    fb.textContent = '✔ Régime de croisière atteint. Distance à parcourir calculée : 48 UA. Fragment récupéré : 48';
+    fb.className = 'feedback ok';
+    document.getElementById('step2').classList.add('done');
+    LUTYN.revealStep('step3');
+    LUTYN.scrollToEl('step3');
+  } else {
+    fb.textContent = msg;
+    fb.className = 'feedback err';
+    const btn = document.getElementById('thrustStartBtn');
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Rallumer les moteurs';
+  }
+}
+
+// ─── Épreuve 3 : réflexes (3 paquets d'affilée) ─────────────
+const REFLEX_NEEDED = 3;
+const REFLEX_MAX_MS = 600;
+let reflexState = 'idle', reflexTimeout, reflexStart, reflexHits = 0;
+
+function armReflex(){
+  const btn = document.getElementById('reflexBtn');
+  reflexState = 'waiting';
+  btn.textContent = 'Écoute en cours...';
+  btn.className = 'reflex-btn waiting';
+  reflexTimeout = setTimeout(() => {
+    reflexState = 'go';
+    btn.textContent = 'PAQUET !';
+    btn.className = 'reflex-btn go';
+    reflexStart = performance.now();
+  }, 1000 + Math.random() * 2800);
+}
+
+function reflexFail(msg){
+  clearTimeout(reflexTimeout);
+  reflexState = 'idle';
+  reflexHits = 0;
+  document.getElementById('reflexCount').textContent = '0';
+  const btn = document.getElementById('reflexBtn');
+  btn.textContent = 'Écouter';
+  btn.className = 'reflex-btn idle';
+  const fb = document.getElementById('feedback3');
+  fb.textContent = msg;
+  fb.className = 'feedback err';
+}
+
+function reflexAction(){
+  const fb = document.getElementById('feedback3');
+  if(reflexState === 'idle'){
+    fb.textContent = '';
+    armReflex();
+  } else if(reflexState === 'waiting'){
+    reflexFail('✘ Trop tôt — aucun paquet n\'était arrivé. Le décodage reprend au début.');
+  } else if(reflexState === 'go'){
+    const rt = Math.round(performance.now() - reflexStart);
+    if(rt > REFLEX_MAX_MS){
+      reflexFail('✘ ' + rt + ' ms — le paquet est passé. Le décodage reprend au début.');
+      return;
+    }
+    reflexHits++;
+    document.getElementById('reflexCount').textContent = reflexHits;
+    if(reflexHits < REFLEX_NEEDED){
+      fb.textContent = '✔ Paquet ' + reflexHits + ' capté (' + rt + ' ms).';
+      fb.className = 'feedback ok';
+      armReflex();
+    } else {
+      reflexState = 'done';
+      const btn = document.getElementById('reflexBtn');
+      btn.textContent = 'En-tête décodé';
+      btn.className = 'reflex-btn done';
+      btn.onclick = null;
+      document.getElementById('headerReveal').classList.add('visible');
+      // La destination a désormais un nom : la carte passe de « SIGNAL » à « 2LOY »
+      LUTYN.renderMap(0, MAP_CAPTION, 'tripMap', '2LOY');
+      fb.textContent = '✔ Trois paquets sur trois. Le signal a un nom. Fragment récupéré : 2LOY';
+      fb.className = 'feedback ok';
+      document.getElementById('step3').classList.add('done');
+      showFinal();
+      LUTYN.scrollToEl('headerReveal');
+    }
+  }
+}
+
+// ─── Assemblage final ───────────────────────────────────────
+function showFinal(){
+  document.getElementById('fragments').innerHTML =
+    '<span class="fragment">CAP</span><span class="fragment">48</span><span class="fragment">2LOY</span>';
+  document.getElementById('finalBlock').classList.add('visible');
+}
+
+function checkFinal(){
+  const val = document.getElementById('inputFinal').value.trim().toUpperCase().replace(/[\s-]/g,'');
+  const fb = document.getElementById('feedbackFinal');
+  if(val === 'CAP482LOY'){
+    fb.textContent = '✔ Code accepté.';
+    fb.className = 'feedback ok';
+    document.getElementById('codeReveal').classList.add('visible');
+    LUTYN.scrollToEl('codeReveal');
+  } else {
+    fb.textContent = '✘ Code refusé. Relis les trois fragments ci-dessus.';
+    fb.className = 'feedback err';
+  }
+}
+
+// Mode « Relire l'histoire » (jour déjà terminé) : la destination est identifiée sur la carte
+window.lutynReviewExtras = () => LUTYN.renderMap(0, MAP_CAPTION, 'tripMap', '2LOY');
+
+function resetAll(){
+  traceActive = false; traceDone = false;
+  resetTraceVisual();
+  document.getElementById('feedback1').textContent = '';
+  document.getElementById('step1').classList.remove('done');
+
+  document.getElementById('step2').classList.remove('visible','done');
+  thrustRunning = false;
+  cancelAnimationFrame(thrustRaf);
+  thrustLevel = 50; thrustInZone = 0; thrustElapsed = 0;
+  document.getElementById('thrustFill').style.width = '50%';
+  document.getElementById('thrustFill').className = 'thrust-fill';
+  document.getElementById('thrustProgress').style.width = '0%';
+  document.getElementById('thrustBtn').disabled = true;
+  document.getElementById('thrustStartBtn').style.display = 'inline-block';
+  document.getElementById('thrustStartBtn').textContent = 'Allumer les moteurs';
+  document.getElementById('feedback2').textContent = '';
+
+  document.getElementById('step3').classList.remove('visible','done');
+  clearTimeout(reflexTimeout);
+  reflexState = 'idle'; reflexHits = 0;
+  document.getElementById('reflexCount').textContent = '0';
+  const btn = document.getElementById('reflexBtn');
+  btn.textContent = 'Écouter';
+  btn.className = 'reflex-btn idle';
+  btn.onclick = reflexAction;
+  document.getElementById('headerReveal').classList.remove('visible');
+  document.getElementById('feedback3').textContent = '';
+  LUTYN.renderMap(0, MAP_CAPTION, 'tripMap', 'SIGNAL');
+
+  document.getElementById('finalBlock').classList.remove('visible');
+  document.getElementById('feedbackFinal').textContent = '';
+  document.getElementById('inputFinal').value = '';
+  document.getElementById('codeReveal').classList.remove('visible');
+}
+</script>
+
+</body>
+</html>
