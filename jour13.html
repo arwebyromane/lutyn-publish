@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LUTYN — Jour 13</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/lutyn-shared.css">
+<style>
+  /* ─ styles propres au Jour 13 (Acte II) ─ */
+
+  /* mémoire spatiale */
+  .room{ display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; width:min(300px, 100%); margin:0 auto 10px; }
+  .cell{
+    aspect-ratio:1; border-radius:6px; border:1.5px solid var(--sapin); background:var(--bg-panel-2);
+    display:flex; align-items:center; justify-content:center; font-size:26px; cursor:pointer;
+    touch-action:manipulation; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+  }
+  .cell.ok{ border-color:var(--sapin-light); background:rgba(47,107,80,.25); }
+  .cell.bad{ border-color:var(--rouge-bright); background:rgba(156,43,38,.3); }
+  .room-ask{ text-align:center; font-size:13px; color:var(--dim); margin-bottom:10px; min-height:22px; }
+  .room-ask b{ color:var(--or-bright); font-size:15px; }
+
+  /* tri chronométré */
+  .sort-item{
+    text-align:center; font-size:17px; color:var(--creme); background:var(--bg-panel-2); border:1px solid var(--or);
+    border-radius:6px; padding:18px 10px; margin-bottom:8px; min-height:62px; letter-spacing:.04em;
+  }
+  .sort-timer{ height:6px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:3px; overflow:hidden; margin-bottom:12px; }
+  .sort-timer-fill{ height:100%; width:100%; background:var(--or); }
+  .bins{ display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:8px; }
+  .bin{
+    padding:18px 6px; border-radius:6px; border:1px solid var(--sapin-light); background:rgba(31,77,58,.25); color:var(--creme);
+    font-family:var(--font-mono); font-size:12px; font-weight:700; letter-spacing:.08em; cursor:pointer;
+    touch-action:manipulation; user-select:none; -webkit-user-select:none;
+  }
+  .bin:disabled{ opacity:.35; cursor:not-allowed; }
+  .bin.flash-ok{ background:rgba(47,107,80,.6); }
+  .bin.flash-bad{ background:rgba(156,43,38,.55); border-color:var(--rouge-bright); }
+  .sort-hud{ display:flex; justify-content:space-between; font-size:12px; color:var(--dim); margin-bottom:8px; }
+  .sort-hud b{ color:var(--or-bright); }
+
+  /* scanner du manuel */
+  .scan-find{ text-align:center; font-size:12.5px; color:var(--dim); margin-bottom:8px; }
+  .scan-find b{ color:var(--or-bright); }
+  .scanner{ position:relative; height:170px; overflow:hidden; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:6px; margin-bottom:10px; }
+  .scan-list{ position:absolute; left:0; right:0; top:0; will-change:transform; }
+  .scan-line{ height:34px; line-height:34px; padding:0 14px; font-size:12.5px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .scan-window{ position:absolute; left:0; right:0; top:68px; height:34px; border-top:1.5px solid var(--or); border-bottom:1.5px solid var(--or); background:rgba(201,162,39,.12); pointer-events:none; }
+  .scanner.hit .scan-window{ background:rgba(47,107,80,.45); border-color:var(--sapin-light); }
+  .scanner.miss .scan-window{ background:rgba(156,43,38,.4); border-color:var(--rouge-bright); }
+  .scanner::before, .scanner::after{ content:""; position:absolute; left:0; right:0; height:50px; z-index:1; pointer-events:none; }
+  .scanner::before{ top:0; background:linear-gradient(var(--bg-panel-2), transparent); }
+  .scanner::after{ bottom:0; background:linear-gradient(transparent, var(--bg-panel-2)); }
+  .scan-btn{ width:100%; padding:18px 10px; border-radius:6px; font-family:var(--font-mono); font-weight:700; font-size:14px; letter-spacing:.1em; border:1px solid var(--or); background:rgba(201,162,39,.15); color:var(--or-bright); cursor:pointer; touch-action:manipulation; user-select:none; -webkit-user-select:none; }
+  .scan-btn:disabled{ opacity:.35; cursor:not-allowed; }
+  .scan-levels{ display:flex; justify-content:center; gap:8px; margin-bottom:10px; font-size:11.5px; color:var(--dim); }
+  .scan-levels span{ padding:3px 8px; border:1px solid var(--sapin); border-radius:3px; }
+  .scan-levels span.done{ border-color:var(--sapin-light); color:var(--sapin-light); }
+  .scan-levels span.cur{ border-color:var(--or); color:var(--or-bright); }
+  .manual-note{ display:none; margin-top:14px; padding:12px 14px; border:1px dashed var(--or); border-radius:4px; font-size:12.5px; color:var(--creme); line-height:1.7; text-align:justify; }
+  .manual-note.visible{ display:block; }
+  .manual-note .src{ font-size:10.5px; letter-spacing:.15em; color:var(--dim); margin-bottom:6px; }
+</style>
+</head>
+<body>
+
+<div class="snow" id="snow"></div>
+
+<div class="terminal">
+  <div class="titlebar">
+    <span class="dot r"></span><span class="dot o"></span><span class="dot"></span>
+    LUTYN-OS // LIEN DE DONNÉES → COMMANDANT // SESSION 13
+  </div>
+
+  <div class="content">
+    <div class="wordmark">LUTYN</div>
+    <div class="subtitle">Journal de bord — Jour 13</div>
+    <div class="act-tag">ACTE II — LE VOYAGE</div>
+
+    <div class="narrative"><div class="voice-label">📓 Journal de LUTYN</div>Mes réserves baissent plus vite que prévu : il faut faire escale. Sur la route, une station orbitale, Hélix, tourne lentement sur elle-même, désertée depuis longtemps mais encore pressurisée. Je m'y arrime avec la délicatesse de quelqu'un qui entre chez des inconnus. À l'intérieur : des couloirs vides, des pièces détachées en vrac et, dans un coin du hangar, un grand carton marqué d'une étiquette que je ne m'explique pas. Quelqu'un, ici, préparait Noël. Et n'a jamais fini.</div>
+
+    <div class="mission">
+      <strong>🎯 ORDRE DE MISSION</strong> — <span id="missionText"></span>
+    </div>
+
+    <div class="trip-map" id="tripMap"></div>
+
+    <div class="start-container" id="startContainer">
+      <button class="start-btn" onclick="LUTYN.startMission()">▶ Démarrer la mission du jour</button>
+    </div>
+
+    <!-- ÉPREUVE 1 : MÉMOIRE SPATIALE -->
+    <div class="step" id="step1">
+      <div class="step-label">Épreuve 1 / 3</div>
+      <div class="step-title">Inventaire du hangar</div>
+      <div class="instructions">Les projecteurs du hangar ne s'allument qu'un instant. Mémorise où se trouvent les objets dans la salle : quand la lumière s'éteint, LUTYN te demandera où était chacun d'eux, un par un. Une erreur, et il faut rallumer.</div>
+      <div class="room-ask" id="roomAsk">Clique sur « Allumer » pour éclairer le hangar.</div>
+      <div class="room" id="room"></div>
+      <div class="row center"><button class="validate-btn" id="roomStartBtn" onclick="startRoom()">Allumer</button></div>
+      <div class="feedback" id="feedback1"></div>
+    </div>
+
+    <!-- ÉPREUVE 2 : TRI CHRONOMÉTRÉ -->
+    <div class="step" id="step2">
+      <div class="step-label">Épreuve 2 / 3</div>
+      <div class="step-title">Tri des trouvailles</div>
+      <div class="instructions">LUTYN fait défiler ce qu'elle trouve dans la station. Range chaque objet dans le bon bac avant que la barre se vide : UTILE (pour réparer ou ravitailler le vaisseau), DÉCO (pour Noël) ou DÉBRIS (à laisser sur place). Douze objets, une seule erreur tolérée.</div>
+      <div class="sort-hud"><span>Objet <b id="sortIdx">0</b> / 12</span><span>Erreurs : <b id="sortErr">0</b> / 1</span></div>
+      <div class="sort-item" id="sortItem">—</div>
+      <div class="sort-timer"><div class="sort-timer-fill" id="sortTimer"></div></div>
+      <div class="bins">
+        <button class="bin" data-bin="utile" disabled>UTILE</button>
+        <button class="bin" data-bin="deco" disabled>DÉCO</button>
+        <button class="bin" data-bin="debris" disabled>DÉBRIS</button>
+      </div>
+      <div class="row center"><button class="validate-btn" id="sortStartBtn" onclick="startSort()">Commencer le tri</button></div>
+      <div class="feedback" id="feedback2"></div>
+    </div>
+
+    <!-- ÉPREUVE 3 : SCANNER DU MANUEL -->
+    <div class="step" id="step3">
+      <div class="step-label">Épreuve 3 / 3</div>
+      <div class="step-title">Le manuel d'Hélix</div>
+      <div class="instructions">Avant de repartir, LUTYN veut comprendre pourquoi le signal de la 2LOY arrive parfois à l'envers. La station possède un manuel technique de huit cents pages, qu'elle fait défiler à toute vitesse. Appuie sur « Arrêter » quand la ligne recherchée passe dans le cadre doré. Trois niveaux : le chapitre, puis la section, puis la note de bas de page — de plus en plus vite. Un arrêt raté relance simplement le défilement.</div>
+      <div class="scan-levels" id="scanLevels"><span>1. Chapitre</span><span>2. Section</span><span>3. Note</span></div>
+      <div class="scan-find" id="scanFind">Clique sur « Ouvrir le manuel » pour commencer.</div>
+      <div class="scanner" id="scanner"><div class="scan-list" id="scanList"></div><div class="scan-window"></div></div>
+      <button class="scan-btn" id="scanBtn" disabled>ARRÊTER</button>
+      <div class="row center"><button class="validate-btn" id="scanStartBtn" onclick="startScan()">Ouvrir le manuel</button></div>
+      <div class="feedback" id="feedback3"></div>
+      <div class="manual-note" id="manualNote">
+        <div class="src">MANUEL TECHNIQUE DE LA STATION HÉLIX — PAGE 212, NOTE DE BAS DE PAGE</div>
+        « Les émetteurs des anciennes navettes civiles présentent un défaut connu : sous faible puissance, ils inversent parfois l'ordre des caractères d'un mot. L'opérateur est invité à relire les transmissions suspectes de droite à gauche avant de conclure à une erreur. »<br><br>📓 Je relis la note deux fois. Ce n'était donc pas un hasard : c'est une règle. — LUTYN
+      </div>
+    </div>
+
+    <!-- ASSEMBLAGE FINAL -->
+    <div class="final" id="finalBlock">
+      <div class="step-label">Assemblage</div>
+      <div class="step-title">Fragments récupérés</div>
+      <div class="instructions">Colle les 3 fragments bout à bout, sans espace ni tiret, et saisis le tout.</div>
+      <div class="fragments" id="fragments"></div>
+      <div class="row">
+        <input type="text" id="inputFinal" placeholder="code complet, sans espaces" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+        <button class="validate-btn" onclick="checkFinal()">Déverrouiller</button>
+      </div>
+      <div class="feedback" id="feedbackFinal"></div>
+    </div>
+
+    <div class="code-reveal" id="codeReveal">
+      <div class="label">Code de déverrouillage — Jour 14</div>
+      <div class="code">HELIX-CARTON-3</div>
+      <div class="hint">📓 Je repars d'Hélix les réserves pleines, avec dans ma soute un carton de décorations de Noël que personne ne m'a demandé d'embarquer. J'appelle ça de la « curiosité scientifique ». J'ai aussi trouvé, au fond d'un manuel, la confirmation de ce que je soupçonnais : les vieilles navettes écrivent parfois à l'envers. Ce n'est plus une coïncidence, c'est une règle — et je compte bien m'en souvenir. — LUTYN</div>
+      <div class="index-return"><a class="index-btn" href="index.html#jour14">↩ Retour à l'index</a></div>
+    </div>
+  </div>
+
+  <div class="footer-bar">
+    <span class="day-tag">13 / 25</span>
+    <button class="reset-btn" onclick="resetAll()">↺ Réinitialiser</button>
+  </div>
+</div>
+
+<script src="js/lutyn-shared.js"></script>
+<script>
+LUTYN.initSnow();
+// Acte II — Jour 13 : étape 4 atteinte hier (Relais abandonné)
+LUTYN.renderMap(4, 'Étape franchie hier : Relais abandonné. Le faisceau reste braqué sur la 2LOY ; les réserves, elles, baissent.');
+LUTYN.typeMission(`Escale à la station Hélix : fais l'inventaire du hangar avant que la lumière ne s'éteigne, trie ce qui mérite d'être embarqué, puis retrouve dans le manuel de la station la page qui explique les caprices de la 2LOY. Trois épreuves, trois fragments, un code pour demain.`);
+
+const IS_TOUCH = window.matchMedia('(pointer: coarse)').matches;
+
+// ─── Épreuve 1 : mémoire spatiale ───────────────────────────
+const ROOM_SIZE = 16;
+const ROOM_OBJECTS = [
+  { icon:'🔋', name:'la batterie' },
+  { icon:'⚙️', name:'l\'engrenage' },
+  { icon:'🧰', name:'la trousse à outils' },
+  { icon:'⛽', name:'le carburant' },
+  { icon:'📦', name:'le carton marqué « Noël »' }
+];
+const ROOM_SHOW_MS = IS_TOUCH ? 3600 : 3000;
+let roomPlaces = {}, roomQueue = [], roomAsking = false, roomTimer = null;
+
+function buildRoom(){
+  const room = document.getElementById('room');
+  room.innerHTML = '';
+  for(let i = 0; i < ROOM_SIZE; i++){
+    const c = document.createElement('div');
+    c.className = 'cell';
+    c.addEventListener('click', () => pickRoom(i));
+    room.appendChild(c);
+  }
+}
+
+function startRoom(){
+  clearTimeout(roomTimer);
+  buildRoom();
+  const cells = document.querySelectorAll('#room .cell');
+  const pool = [...Array(ROOM_SIZE).keys()].sort(() => Math.random() - 0.5);
+  roomPlaces = {};
+  ROOM_OBJECTS.forEach((o, i) => { roomPlaces[i] = pool[i]; cells[pool[i]].textContent = o.icon; });
+  // on demande 4 objets sur 5, dans un ordre aléatoire
+  roomQueue = [...ROOM_OBJECTS.keys()].sort(() => Math.random() - 0.5).slice(0, 4);
+  roomAsking = false;
+  document.getElementById('roomStartBtn').style.display = 'none';
+  document.getElementById('feedback1').textContent = '';
+  document.getElementById('roomAsk').textContent = 'Mémorise...';
+  roomTimer = setTimeout(() => {
+    cells.forEach(c => c.textContent = '');
+    roomAsking = true;
+    askRoom();
+  }, ROOM_SHOW_MS);
+}
+
+function askRoom(){
+  const o = ROOM_OBJECTS[roomQueue[0]];
+  document.getElementById('roomAsk').innerHTML = 'Où était <b>' + o.icon + ' ' + o.name + '</b> ? (' + (4 - roomQueue.length + 1) + ' / 4)';
+}
+
+function pickRoom(i){
+  if(!roomAsking) return;
+  const cells = document.querySelectorAll('#room .cell');
+  const objIdx = roomQueue[0];
+  if(roomPlaces[objIdx] === i){
+    cells[i].classList.add('ok');
+    cells[i].textContent = ROOM_OBJECTS[objIdx].icon;
+    roomQueue.shift();
+    if(roomQueue.length === 0){
+      roomAsking = false;
+      document.getElementById('roomAsk').textContent = 'Inventaire complet.';
+      const fb = document.getElementById('feedback1');
+      fb.textContent = '✔ Tout est localisé, y compris le mystérieux carton. Fragment récupéré : HELIX';
+      fb.className = 'feedback ok';
+      document.getElementById('step1').classList.add('done');
+      LUTYN.revealStep('step2');
+      LUTYN.scrollToEl('step2');
+    } else askRoom();
+  } else {
+    roomAsking = false;
+    cells[i].classList.add('bad');
+    const fb = document.getElementById('feedback1');
+    fb.textContent = '✘ Il n\'y avait rien de tel à cet endroit. Il faut rallumer les projecteurs.';
+    fb.className = 'feedback err';
+    const btn = document.getElementById('roomStartBtn');
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Rallumer';
+  }
+}
+buildRoom();
+
+// ─── Épreuve 2 : tri chronométré ────────────────────────────
+const SORT_ITEMS = [
+  { t:'Pile à combustible', b:'utile' }, { t:'Guirlande lumineuse', b:'deco' }, { t:'Boulon tordu', b:'debris' },
+  { t:'Filtre à air neuf', b:'utile' }, { t:'Boule dorée', b:'deco' }, { t:'Panneau fendu', b:'debris' },
+  { t:'Réservoir d\'oxygène', b:'utile' }, { t:'Étoile de sapin', b:'deco' }, { t:'Écrou rouillé', b:'debris' },
+  { t:'Joint d\'étanchéité', b:'utile' }, { t:'Ruban rouge', b:'deco' }, { t:'Câble grillé', b:'debris' }
+];
+const SORT_MS = IS_TOUCH ? 2600 : 2100;
+const SORT_MAX_ERR = 1;
+let sortList = [], sortI = 0, sortErr = 0, sortActive = false, sortTimeout = null, sortRaf = null, sortStart = 0;
+const bins = Array.from(document.querySelectorAll('.bin'));
+bins.forEach(b => b.addEventListener('click', () => chooseBin(b.dataset.bin, b)));
+
+function startSort(){
+  sortList = [...SORT_ITEMS].sort(() => Math.random() - 0.5);
+  sortI = 0; sortErr = 0; sortActive = true;
+  document.getElementById('sortErr').textContent = '0';
+  document.getElementById('sortStartBtn').style.display = 'none';
+  document.getElementById('feedback2').textContent = '';
+  bins.forEach(b => b.disabled = false);
+  showSortItem();
+}
+
+function showSortItem(){
+  clearTimeout(sortTimeout);
+  cancelAnimationFrame(sortRaf);
+  if(sortI >= sortList.length){ sortSuccess(); return; }
+  document.getElementById('sortIdx').textContent = sortI + 1;
+  document.getElementById('sortItem').textContent = sortList[sortI].t;
+  sortStart = performance.now();
+  const bar = document.getElementById('sortTimer');
+  (function tick(now){
+    bar.style.width = Math.max(0, 1 - (now - sortStart) / SORT_MS) * 100 + '%';
+    if(sortActive && now - sortStart < SORT_MS) sortRaf = requestAnimationFrame(tick);
+  })(sortStart);
+  sortTimeout = setTimeout(() => sortMistake(null, 'trop lent'), SORT_MS);
+}
+
+function flashBin(b, cls){ if(!b) return; b.classList.add(cls); setTimeout(() => b.classList.remove(cls), 250); }
+
+function chooseBin(bin, el){
+  if(!sortActive) return;
+  if(bin === sortList[sortI].b){ flashBin(el, 'flash-ok'); sortI++; showSortItem(); }
+  else sortMistake(el, 'mauvais bac');
+}
+
+function sortMistake(el, why){
+  flashBin(el, 'flash-bad');
+  sortErr++;
+  document.getElementById('sortErr').textContent = sortErr;
+  if(sortErr > SORT_MAX_ERR){
+    sortActive = false;
+    clearTimeout(sortTimeout);
+    cancelAnimationFrame(sortRaf);
+    bins.forEach(b => b.disabled = true);
+    document.getElementById('sortItem').textContent = '—';
+    const fb = document.getElementById('feedback2');
+    fb.textContent = '✘ Deuxième erreur (' + why + ') — LUTYN préfère tout reprendre depuis le début.';
+    fb.className = 'feedback err';
+    const btn = document.getElementById('sortStartBtn');
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Recommencer le tri';
+  } else {
+    const fb = document.getElementById('feedback2');
+    fb.textContent = '⚠ Une erreur (' + why + '). Plus le droit à une autre.';
+    fb.className = 'feedback err';
+    sortI++;
+    showSortItem();
+  }
+}
+
+function sortSuccess(){
+  sortActive = false;
+  bins.forEach(b => b.disabled = true);
+  document.getElementById('sortItem').textContent = 'Tri terminé';
+  document.getElementById('sortTimer').style.width = '0%';
+  const fb = document.getElementById('feedback2');
+  fb.textContent = '✔ Tout est trié. Les pièces utiles partent en soute… et les décorations aussi, dans un carton, « pour analyse ». Fragment récupéré : CARTON';
+  fb.className = 'feedback ok';
+  document.getElementById('step2').classList.add('done');
+  LUTYN.revealStep('step3');
+  LUTYN.scrollToEl('step3');
+}
+
+// ─── Épreuve 3 : scanner du manuel (arrêter sur la bonne ligne) ─
+const SCAN_H = 34;                               // hauteur d'une ligne (px), = hauteur du cadre doré
+const SCAN_WINDOW_CENTER = 85;                   // centre du cadre dans la zone (top 68 + 34/2)
+// Écart toléré entre le centre de la ligne et celui du cadre (px). Une ligne fait 34 px :
+// à 9 px, au moins les trois quarts de la ligne doivent être dans le cadre (plus de validation « entre deux lignes »).
+const SCAN_TOL = IS_TOUCH ? 9 : 8;
+const SCAN_LEVELS = [
+  { label:'le chapitre', speed: IS_TOUCH ? 60 : 70, target:'Chapitre 7 — Communications',
+    lines:['Chapitre 1 — Sécurité à bord','Chapitre 2 — Arrimage','Chapitre 3 — Pressurisation','Chapitre 4 — Recyclage de l\'air','Chapitre 5 — Énergie','Chapitre 6 — Navigation','Chapitre 7 — Communications','Chapitre 8 — Soute et fret','Chapitre 9 — Vie quotidienne','Chapitre 10 — Fêtes et traditions','Chapitre 11 — Procédures d\'urgence','Annexes'] },
+  { label:'la section', speed: IS_TOUCH ? 95 : 110, target:'7.4 — Émetteurs des navettes civiles',
+    lines:['7.1 — Antennes longue portée','7.2 — Relais orbitaux','7.3 — Fréquences de détresse','7.4 — Émetteurs des navettes civiles','7.5 — Brouillage et parasites','7.6 — Messages codés','7.7 — Protocoles de politesse radio','7.8 — Entretien des grelots (?)','7.9 — Pannes fréquentes','7.10 — Glossaire'] },
+  { label:'la note', speed: IS_TOUCH ? 135 : 155, target:'p. 212 — Note : défaut d\'inversion',
+    lines:['p. 205 — Puissance minimale','p. 206 — Portée par temps de tempête','p. 207 — Antenne repliée','p. 208 — Mode économie','p. 209 — Signal de vie','p. 210 — Codes d\'immatriculation','p. 211 — Erreurs de transmission','p. 212 — Note : défaut d\'inversion','p. 213 — Réparations de fortune','p. 214 — Pièces de rechange'] }
+];
+const SCAN_RAMP_START = 0.7;    // vitesse de départ de chaque niveau (× vitesse du niveau)
+const SCAN_RAMP_PER_S = 0.10;   // accélération par seconde
+const SCAN_RAMP_MAX = 1.6;      // plafond
+let scan = null, scanRaf = null;
+
+function renderScanLevels(){
+  document.querySelectorAll('#scanLevels span').forEach((el, i) => {
+    el.className = !scan ? '' : i < scan.level ? 'done' : i === scan.level ? 'cur' : '';
+  });
+}
+
+function loadScanLevel(){
+  const lv = SCAN_LEVELS[scan.level];
+  // Lignes dans un ordre mélangé, puis dupliquées pour un défilement sans fin
+  scan.lines = [...lv.lines].sort(() => Math.random() - 0.5);
+  scan.targetIdx = scan.lines.indexOf(lv.target);
+  scan.listH = scan.lines.length * SCAN_H;
+  scan.offset = Math.random() * scan.listH;
+  scan.levelTime = 0;   // l'accélération repart de zéro à chaque niveau
+  const html = scan.lines.map(t => '<div class="scan-line">' + t + '</div>').join('');
+  document.getElementById('scanList').innerHTML = html + html;
+  document.getElementById('scanFind').innerHTML = 'Cherche ' + lv.label + ' : <b>' + lv.target + '</b>';
+  renderScanLevels();
+}
+
+function startScan(){
+  cancelAnimationFrame(scanRaf);
+  scan = { level: 0, running: true, last: performance.now(), paused: false };
+  loadScanLevel();
+  document.getElementById('scanStartBtn').style.display = 'none';
+  document.getElementById('scanBtn').disabled = false;
+  document.getElementById('feedback3').textContent = '';
+  scanRaf = requestAnimationFrame(scanTick);
+}
+
+function scanTick(now){
+  if(!scan || !scan.running) return;
+  const dt = Math.min(60, now - scan.last);
+  scan.last = now;
+  if(!scan.paused){
+    // Accélération progressive pendant le niveau : départ à 70 % de la vitesse du niveau,
+    // +10 % par seconde, plafonnée à 160 % (repart lentement à chaque nouveau niveau)
+    scan.levelTime += dt;
+    const factor = Math.min(SCAN_RAMP_MAX, SCAN_RAMP_START + scan.levelTime / 1000 * SCAN_RAMP_PER_S);
+    scan.offset = (scan.offset + SCAN_LEVELS[scan.level].speed * factor * dt / 1000) % scan.listH;
+    document.getElementById('scanList').style.transform = 'translateY(' + (-scan.offset) + 'px)';
+  }
+  scanRaf = requestAnimationFrame(scanTick);
+}
+
+function flashScanner(cls){
+  const sc = document.getElementById('scanner');
+  sc.classList.remove('hit', 'miss');
+  void sc.offsetWidth;
+  sc.classList.add(cls);
+  setTimeout(() => sc.classList.remove(cls), 600);
+}
+
+document.getElementById('scanBtn').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  if(!scan || !scan.running || scan.paused) return;
+  // Centre de la ligne recherchée (copie la plus proche du cadre)
+  let c = scan.targetIdx * SCAN_H + SCAN_H / 2 - scan.offset;
+  if(c < SCAN_WINDOW_CENTER - scan.listH / 2) c += scan.listH;
+  const fb = document.getElementById('feedback3');
+  scan.paused = true;
+  if(Math.abs(c - SCAN_WINDOW_CENTER) <= SCAN_TOL){
+    flashScanner('hit');
+    scan.level++;
+    if(scan.level >= SCAN_LEVELS.length){ scanSuccess(); return; }
+    fb.textContent = '✔ Trouvé. LUTYN tourne les pages un peu plus vite…';
+    fb.className = 'feedback ok';
+    setTimeout(() => { loadScanLevel(); scan.paused = false; }, 700);
+  } else {
+    flashScanner('miss');
+    fb.textContent = '✘ Ce n\'est pas la bonne ligne. Le défilement reprend.';
+    fb.className = 'feedback err';
+    setTimeout(() => { scan.paused = false; }, 600);
+  }
+});
+
+function scanSuccess(){
+  scan.running = false;
+  cancelAnimationFrame(scanRaf);
+  renderScanLevels();
+  document.getElementById('scanBtn').disabled = true;
+  document.getElementById('scanFind').innerHTML = 'Page <b>212</b> trouvée.';
+  const fb = document.getElementById('feedback3');
+  fb.textContent = '✔ Trois arrêts parfaits : chapitre, section, note. La réponse était au bas de la page 212. Fragment récupéré : 3';
+  fb.className = 'feedback ok';
+  document.getElementById('manualNote').classList.add('visible');
+  document.getElementById('step3').classList.add('done');
+  showFinal();
+  LUTYN.scrollToEl('manualNote');
+}
+
+function resetScan(){
+  if(scan) scan.running = false;
+  cancelAnimationFrame(scanRaf);
+  scan = null;
+  renderScanLevels();
+  document.getElementById('scanList').innerHTML = '';
+  document.getElementById('scanList').style.transform = '';
+  document.getElementById('scanFind').textContent = 'Clique sur « Ouvrir le manuel » pour commencer.';
+  document.getElementById('scanBtn').disabled = true;
+  document.getElementById('scanStartBtn').style.display = 'inline-block';
+  document.getElementById('manualNote').classList.remove('visible');
+}
+
+// ─── Assemblage final ───────────────────────────────────────
+function showFinal(){
+  document.getElementById('fragments').innerHTML =
+    '<span class="fragment">HELIX</span><span class="fragment">CARTON</span><span class="fragment">3</span>';
+  document.getElementById('finalBlock').classList.add('visible');
+}
+
+function checkFinal(){
+  const val = document.getElementById('inputFinal').value.trim().toUpperCase().replace(/[\s-]/g,'');
+  const fb = document.getElementById('feedbackFinal');
+  if(val === 'HELIXCARTON3'){
+    fb.textContent = '✔ Code accepté.';
+    fb.className = 'feedback ok';
+    document.getElementById('codeReveal').classList.add('visible');
+    LUTYN.scrollToEl('codeReveal');
+  } else {
+    fb.textContent = '✘ Code refusé. Relis les trois fragments ci-dessus.';
+    fb.className = 'feedback err';
+  }
+}
+
+function resetAll(){
+  clearTimeout(roomTimer);
+  roomAsking = false;
+  buildRoom();
+  document.getElementById('roomAsk').textContent = 'Clique sur « Allumer » pour éclairer le hangar.';
+  document.getElementById('roomStartBtn').style.display = 'inline-block';
+  document.getElementById('roomStartBtn').textContent = 'Allumer';
+  document.getElementById('feedback1').textContent = '';
+  document.getElementById('step1').classList.remove('done');
+
+  document.getElementById('step2').classList.remove('visible','done');
+  sortActive = false;
+  clearTimeout(sortTimeout);
+  cancelAnimationFrame(sortRaf);
+  bins.forEach(b => b.disabled = true);
+  document.getElementById('sortIdx').textContent = '0';
+  document.getElementById('sortErr').textContent = '0';
+  document.getElementById('sortItem').textContent = '—';
+  document.getElementById('sortTimer').style.width = '100%';
+  document.getElementById('sortStartBtn').style.display = 'inline-block';
+  document.getElementById('sortStartBtn').textContent = 'Commencer le tri';
+  document.getElementById('feedback2').textContent = '';
+
+  document.getElementById('step3').classList.remove('visible','done');
+  resetScan();
+  document.getElementById('feedback3').textContent = '';
+
+  document.getElementById('finalBlock').classList.remove('visible');
+  document.getElementById('feedbackFinal').textContent = '';
+  document.getElementById('inputFinal').value = '';
+  document.getElementById('codeReveal').classList.remove('visible');
+}
+</script>
+
+</body>
+</html>

@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LUTYN — Jour 1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/lutyn-shared.css">
+<style>
+  /* ─ styles propres au Jour 1 ─ */
+
+  /* calibration */
+  .calib-block{ margin-bottom:16px; }
+  .calib-name{ font-size:11.5px; color:var(--dim); margin-bottom:6px; letter-spacing:.05em; }
+  .calib-bar{ position:relative; height:28px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:4px; overflow:hidden; margin-bottom:8px; }
+  .calib-zone{ position:absolute; top:0; bottom:0; background:rgba(201,162,39,.35); }
+  .calib-marker{ position:absolute; top:0; bottom:0; width:3px; background:var(--or-bright); left:0; }
+  .calib-block.done .calib-bar{ border-color:var(--sapin-light); opacity:.5; }
+  .calib-block.done .calib-name{ color:var(--sapin-light); }
+  @keyframes sweep1{ from{ left:0%; } to{ left:calc(100% - 3px); } }
+  @keyframes sweep2{ from{ left:0%; } to{ left:calc(100% - 3px); } }
+  @keyframes sweep3{ from{ left:0%; } to{ left:calc(100% - 3px); } }
+  @keyframes sweep4{ from{ left:0%; } to{ left:calc(100% - 3px); } }
+
+  /* réflexes */
+  .reflex-btn{
+    width:100%; padding:34px 10px; border-radius:6px; text-align:center;
+    font-family:var(--font-mono); font-weight:700; font-size:15px; letter-spacing:.08em;
+    cursor:pointer; border:1px solid var(--sapin); background:var(--bg-panel-2); color:var(--dim); transition:.15s;
+    touch-action:manipulation;
+  }
+  .reflex-btn.waiting{ background:rgba(156,43,38,.15); border-color:var(--rouge); color:var(--rouge-bright); }
+  .reflex-btn.go{ background:rgba(201,162,39,.2); border-color:var(--or); color:var(--or-bright); }
+  .reflex-btn.idle:hover{ border-color:var(--or); }
+
+  /* poursuite / contact continu */
+  .chase-area{
+    position:relative; height:190px; background:var(--bg-panel-2); border:1px solid var(--sapin);
+    border-radius:6px; margin-bottom:10px; overflow:hidden; touch-action:none;
+  }
+  .chase-target{
+    position:absolute; width:46px; height:46px; border-radius:50%;
+    background:rgba(201,162,39,.2); border:2px solid var(--or); color:var(--or-bright);
+    display:flex; align-items:center; justify-content:center; font-size:11px;
+    transition:left .5s ease, top .5s ease;
+    user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; touch-action:none;
+  }
+  .chase-target.contact{ background:rgba(201,162,39,.45); box-shadow:0 0 14px rgba(201,162,39,.5); }
+  .chase-progress{ height:8px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:4px; overflow:hidden; margin-bottom:10px; }
+  .chase-progress-fill{ height:100%; width:0%; background:var(--or); transition:width .1s linear; }
+</style>
+</head>
+<body>
+
+<div class="snow" id="snow"></div>
+
+<div class="terminal">
+  <div class="titlebar">
+    <span class="dot r"></span><span class="dot o"></span><span class="dot"></span>
+    LUTYN-OS // LIEN DE DONNÉES → COMMANDANT // SESSION 01
+  </div>
+
+  <div class="content">
+    <div class="wordmark">LUTYN</div>
+    <div class="subtitle">Journal de bord — Jour 1</div>
+
+    <div class="narrative">Quelque part au-delà des routes commerciales, en plein cœur de l'hiver, un vaisseau de sauvetage dérive depuis plusieurs heures, tous ses systèmes éteints sauf un. À son bord, aucun humain conscient — seulement une intelligence embarquée, encore à moitié endormie, qui n'a pas encore compris qu'elle allait devoir se débrouiller seule, ni lu la notice. Ce que tu lis ci-dessous, c'est ce qu'elle voit s'afficher au moment où elle rouvre les yeux, visiblement pas d'humeur — juste avant de détecter, en fouillant les fréquences internes, un lien de données encore actif : le tien. Un vieux protocole insiste : ce canal est réservé au poste de commandement. Elle ne sait pas grand-chose de toi, mais faute de mieux, c'est ainsi qu'elle va désormais t'appeler : Commandant.</div>
+
+    <div class="mission">
+      <strong>MISSION</strong> — <span id="missionText"></span>
+    </div>
+
+    <div class="ship-diagram" id="shipDiagram"></div>
+
+    <div class="start-container" id="startContainer">
+      <button class="start-btn" onclick="LUTYN.startMission()">▶ Démarrer la mission du jour</button>
+    </div>
+
+    <!-- ÉPREUVE 1 -->
+    <div class="step" id="step1">
+      <div class="step-label">Épreuve 1 / 3</div>
+      <div class="step-title">Calibration des modules</div>
+      <div class="instructions">Pour chaque module, un curseur doré balaie une barre. Clique sur "Stabiliser" quand il se trouve dans la zone surlignée. Plus les modules avancent, plus le curseur va vite.</div>
+
+      <div class="calib-block" id="calibBlock1">
+        <div class="calib-name">MODULE 1 — SUPPORT VITAL</div>
+        <div class="calib-bar" id="bar1">
+          <div class="calib-zone" style="left:38%; width:16%;"></div>
+          <div class="calib-marker" id="marker1" style="animation:sweep1 1.7s linear infinite alternate;"></div>
+        </div>
+        <button class="validate-btn" id="calibBtn1" onclick="checkCalib(1)">Stabiliser</button>
+      </div>
+
+      <div class="calib-block" id="calibBlock2" style="display:none;">
+        <div class="calib-name">MODULE 2 — NAVIGATION</div>
+        <div class="calib-bar" id="bar2">
+          <div class="calib-zone" style="left:55%; width:15%;"></div>
+          <div class="calib-marker" id="marker2" style="animation:sweep2 1.35s linear infinite alternate;"></div>
+        </div>
+        <button class="validate-btn" id="calibBtn2" onclick="checkCalib(2)">Stabiliser</button>
+      </div>
+
+      <div class="calib-block" id="calibBlock3" style="display:none;">
+        <div class="calib-name">MODULE 3 — COMMUNICATION</div>
+        <div class="calib-bar" id="bar3">
+          <div class="calib-zone" style="left:20%; width:14%;"></div>
+          <div class="calib-marker" id="marker3" style="animation:sweep3 1.05s linear infinite alternate;"></div>
+        </div>
+        <button class="validate-btn" id="calibBtn3" onclick="checkCalib(3)">Stabiliser</button>
+      </div>
+
+      <div class="calib-block" id="calibBlock4" style="display:none;">
+        <div class="calib-name">MODULE 4 — PROPULSION</div>
+        <div class="calib-bar" id="bar4">
+          <div class="calib-zone" style="left:60%; width:18%;"></div>
+          <div class="calib-marker" id="marker4" style="animation:sweep4 1.05s linear infinite alternate;"></div>
+        </div>
+        <button class="validate-btn" id="calibBtn4" onclick="checkCalib(4)">Stabiliser</button>
+      </div>
+
+      <div class="feedback" id="feedback1"></div>
+    </div>
+
+    <!-- ÉPREUVE 2 -->
+    <div class="step" id="step2">
+      <div class="step-label">Épreuve 2 / 3</div>
+      <div class="step-title">Test de réflexes</div>
+      <div class="instructions">LUTYN veut vérifier tes réflexes avant de te faire confiance. Clique sur "Lancer le test" : le bouton passera au vert après un délai aléatoire. Clique dessus dès qu'il devient vert — mais pas avant.</div>
+      <div class="reflex-btn idle" id="reflexBtn" onclick="reflexAction()">Lancer le test</div>
+      <div class="feedback" id="feedback2"></div>
+    </div>
+
+    <!-- ÉPREUVE 3 -->
+    <div class="step" id="step3">
+      <div class="step-label">Épreuve 3 / 3</div>
+      <div class="step-title">Contact continu</div>
+      <div class="instructions">Un point de contact instable dérive dans la zone ci-dessous. Clique sur le cercle dès qu'il bouge et reste dessus jusqu'à cumuler 3 secondes de contact au total. Il change de place par à-coups — il faudra le retrouver et le retoucher rapidement à chaque fois.</div>
+      <div class="chase-progress"><div class="chase-progress-fill" id="chaseFill"></div></div>
+      <div class="chase-area" id="chaseArea">
+        <div class="chase-target" id="chaseTarget" style="left:20px; top:20px;">●</div>
+      </div>
+      <div class="feedback" id="feedback3"></div>
+    </div>
+
+    <!-- ASSEMBLAGE FINAL -->
+    <div class="final" id="finalBlock">
+      <div class="step-label">Assemblage</div>
+      <div class="step-title">Fragments récupérés</div>
+      <div class="instructions">Colle les 3 fragments bout à bout, sans espace ni tiret, et saisis le tout.</div>
+      <div class="fragments" id="fragments"></div>
+      <div class="row">
+        <input type="text" id="inputFinal" placeholder="code complet, sans espaces">
+        <button class="validate-btn" onclick="checkFinal()">Déverrouiller</button>
+      </div>
+      <div class="feedback" id="feedbackFinal"></div>
+    </div>
+
+    <div class="code-reveal" id="codeReveal">
+      <div class="label">Code de déverrouillage — Jour 2</div>
+      <div class="code">VITAL-07-STABLE</div>
+      <div class="hint">Les quatre modules vitaux du vaisseau sont désormais stabilisés : LUTYN respire, navigue, communique et peut à nouveau se déplacer. Le vaisseau n'est plus qu'une épave à la dérive — mais une épave qui répond, pour la première fois depuis le crash.</div>
+      <div class="index-return"><a class="index-btn" href="index.html#jour2">↩ Retour à l'index</a></div>
+    </div>
+  </div>
+
+  <div class="footer-bar">
+    <span class="day-tag">01 / 25</span>
+    <button class="reset-btn" onclick="resetAll()">↺ Réinitialiser</button>
+  </div>
+</div>
+
+<script src="js/lutyn-shared.js"></script>
+<script>
+// ─── Initialisation de la page ─────────────────────────────
+LUTYN.initSnow();
+LUTYN.renderShip([], 'Tout le vaisseau est éteint. Rien n\'a encore été découvert'); // Jour 1 : vaisseau totalement vide, rien découvert encore
+LUTYN.typeMission(`Chaque jour jusqu'au 25, LUTYN affronte un nouvel épisode de cette même histoire : un problème à résoudre, une découverte, un pas de plus vers un sauvetage encore incertain (et personne ne lui a expliqué le concept de congés). Ton objectif à chaque épisode est le même : résoudre les étapes du jour pour reconstituer un code, qui te permettra de débloquer l'épisode suivant, demain. LUTYN, elle, n'a pas le choix — toi, en théorie, si. Aujourd'hui, ses systèmes répondent mal : il faut les stabiliser à la main, au bon moment, et avec constance.`);
+
+// ─── Épreuve 1 : calibration ───────────────────────────────
+function checkCalib(n){
+  const bar = document.getElementById('bar'+n);
+  const marker = document.getElementById('marker'+n);
+  const zone = bar.querySelector('.calib-zone');
+  const barRect = bar.getBoundingClientRect();
+  const markerRect = marker.getBoundingClientRect();
+  const markerCenterPct = ((markerRect.left + markerRect.width/2 - barRect.left) / barRect.width) * 100;
+  const zoneLeft = parseFloat(zone.style.left);
+  const zoneWidth = parseFloat(zone.style.width);
+  const TOLERANCE = 4;
+  const fb = document.getElementById('feedback1');
+
+  if(markerCenterPct >= zoneLeft - TOLERANCE && markerCenterPct <= zoneLeft + zoneWidth + TOLERANCE){
+    document.getElementById('calibBlock'+n).classList.add('done');
+    document.getElementById('calibBtn'+n).disabled = true;
+    marker.style.animationPlayState = 'paused'; // fige le curseur à sa position de réussite
+    fb.textContent = '✔ Module ' + n + ' stabilisé.';
+    fb.className = 'feedback ok';
+    if(n < 4){
+      document.getElementById('calibBlock'+(n+1)).style.display = 'block';
+      LUTYN.scrollToEl('calibBlock'+(n+1));
+    } else {
+      fb.textContent = '✔ Les 4 modules sont stabilisés. Fragment récupéré : VITAL';
+      document.getElementById('step1').classList.add('done');
+      LUTYN.revealStep('step2');
+      LUTYN.scrollToEl('step2');
+    }
+  } else {
+    fb.textContent = '✘ Raté — le curseur n\'était pas dans la zone. Réessaie.';
+    fb.className = 'feedback err';
+  }
+}
+
+// ─── Épreuve 2 : réflexes ───────────────────────────────────
+let reflexState = 'idle';
+let reflexTimeout, reflexStart;
+
+function reflexAction(){
+  const btn = document.getElementById('reflexBtn');
+  const fb = document.getElementById('feedback2');
+
+  if(reflexState === 'idle'){
+    reflexState = 'waiting';
+    btn.textContent = 'Attends...';
+    btn.className = 'reflex-btn waiting';
+    fb.textContent = '';
+    const delay = 1000 + Math.random()*3000;
+    reflexTimeout = setTimeout(()=>{
+      reflexState = 'go';
+      btn.textContent = 'CLIQUE !';
+      btn.className = 'reflex-btn go';
+      reflexStart = performance.now();
+    }, delay);
+  } else if(reflexState === 'waiting'){
+    clearTimeout(reflexTimeout);
+    reflexState = 'idle';
+    btn.textContent = 'Lancer le test';
+    btn.className = 'reflex-btn idle';
+    fb.textContent = '✘ Trop tôt — LUTYN n\'avait pas encore donné le signal. Relance.';
+    fb.className = 'feedback err';
+  } else if(reflexState === 'go'){
+    const rt = Math.round(performance.now() - reflexStart);
+    reflexState = 'idle';
+    if(rt < 600){
+      btn.textContent = 'Réflexes validés';
+      btn.className = 'reflex-btn done';
+      btn.onclick = null;
+      fb.textContent = '✔ ' + rt + ' ms — largement suffisant. Fragment récupéré : 07';
+      fb.className = 'feedback ok';
+      document.getElementById('step2').classList.add('done');
+      LUTYN.revealStep('step3');
+      LUTYN.scrollToEl('step3');
+    } else {
+      btn.textContent = 'Lancer le test';
+      btn.className = 'reflex-btn idle';
+      fb.textContent = '✘ ' + rt + ' ms — un peu lent. Réessaie.';
+      fb.className = 'feedback err';
+    }
+  }
+}
+
+// ─── Épreuve 3 : contact continu ─────────────────────────────
+const CHASE_GOAL = 3000;
+let chaseAccumulated = 0;
+let chaseHovering = false;
+let chaseMoveInterval, chaseTickInterval;
+let chaseDone = false;
+
+function initChase(){
+  const area = document.getElementById('chaseArea');
+  const target = document.getElementById('chaseTarget');
+
+  function moveTarget(){
+    const areaRect = area.getBoundingClientRect();
+    const maxLeft = Math.max(areaRect.width - 46, 10);
+    const maxTop = Math.max(areaRect.height - 46, 10);
+    target.style.left = (Math.random() * maxLeft) + 'px';
+    target.style.top = (Math.random() * maxTop) + 'px';
+  }
+
+  target.addEventListener('pointerenter', () => { chaseHovering = true; target.classList.add('contact'); });
+  target.addEventListener('pointerleave', () => { chaseHovering = false; target.classList.remove('contact'); });
+
+  chaseMoveInterval = setInterval(moveTarget, 750);
+
+  chaseTickInterval = setInterval(() => {
+    if(chaseDone) return;
+    if(chaseHovering){
+      chaseAccumulated += 100;
+      const pct = Math.min(100, (chaseAccumulated / CHASE_GOAL) * 100);
+      document.getElementById('chaseFill').style.width = pct + '%';
+      if(chaseAccumulated >= CHASE_GOAL){
+        chaseDone = true;
+        clearInterval(chaseMoveInterval);
+        clearInterval(chaseTickInterval);
+        const fb = document.getElementById('feedback3');
+        fb.textContent = '✔ Contact stabilisé 3 secondes. Fragment récupéré : STABLE';
+        fb.className = 'feedback ok';
+        document.getElementById('step3').classList.add('done');
+        showFinal();
+        LUTYN.scrollToEl('finalBlock');
+      }
+    }
+  }, 100);
+}
+initChase();
+
+function showFinal(){
+  document.getElementById('fragments').innerHTML =
+    '<span class="fragment">VITAL</span><span class="fragment">07</span><span class="fragment">STABLE</span>';
+  document.getElementById('finalBlock').classList.add('visible');
+}
+
+function checkFinal(){
+  const val = document.getElementById('inputFinal').value.trim().toUpperCase().replace(/[\s-]/g,'');
+  const fb = document.getElementById('feedbackFinal');
+  if(val === 'VITAL07STABLE'){
+    fb.textContent = '✔ Code accepté.';
+    fb.className = 'feedback ok';
+    document.getElementById('codeReveal').classList.add('visible');
+  } else {
+    fb.textContent = '✘ Code refusé. Relis les trois fragments ci-dessus.';
+    fb.className = 'feedback err';
+  }
+}
+
+function resetAll(){
+  for(let n=1;n<=4;n++){
+    document.getElementById('calibBlock'+n).classList.remove('done');
+    document.getElementById('calibBtn'+n).disabled = false;
+    document.getElementById('marker'+n).style.animationPlayState = 'running';
+    if(n>1) document.getElementById('calibBlock'+n).style.display = 'none';
+  }
+  document.getElementById('feedback1').textContent = '';
+  document.getElementById('step1').classList.remove('done');
+
+  document.getElementById('step2').classList.remove('visible','done');
+  reflexState = 'idle';
+  clearTimeout(reflexTimeout);
+  const btn = document.getElementById('reflexBtn');
+  btn.textContent = 'Lancer le test';
+  btn.className = 'reflex-btn idle';
+  btn.onclick = reflexAction;
+  document.getElementById('feedback2').textContent = '';
+
+  document.getElementById('step3').classList.remove('visible','done');
+  chaseAccumulated = 0;
+  chaseDone = false;
+  chaseHovering = false;
+  document.getElementById('chaseFill').style.width = '0%';
+  document.getElementById('feedback3').textContent = '';
+  clearInterval(chaseMoveInterval);
+  clearInterval(chaseTickInterval);
+  initChase();
+
+  document.getElementById('finalBlock').classList.remove('visible');
+  document.getElementById('feedbackFinal').textContent = '';
+  document.getElementById('inputFinal').value = '';
+  document.getElementById('codeReveal').classList.remove('visible');
+}
+</script>
+
+</body>
+</html>

@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LUTYN — Jour 17</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/lutyn-shared.css">
+<style>
+  /* ─ styles propres au Jour 17 (Acte III, ouverture) ─ */
+  .hud-line{ display:flex; justify-content:space-between; font-size:12px; color:var(--dim); margin-bottom:6px; gap:8px; }
+  .hud-line b{ color:var(--or-bright); }
+  .bar{ height:8px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:4px; overflow:hidden; margin-bottom:10px; }
+  .bar-fill{ height:100%; width:0%; background:var(--or); }
+  .bar-fill.time{ width:100%; background:var(--sapin-light); }
+
+  /* épreuve 1 : crochets */
+  .hooks{ display:flex; gap:10px; justify-content:center; margin-bottom:10px; }
+  .hook{ position:relative; width:22%; max-width:78px; height:190px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:6px; overflow:hidden; cursor:pointer; touch-action:manipulation; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+  .hook-zone{ position:absolute; left:0; right:0; background:rgba(201,162,39,.22); border-top:1px solid var(--or); border-bottom:1px solid var(--or); }
+  .hook-marker{ position:absolute; left:12%; right:12%; height:6px; margin-top:-3px; border-radius:3px; background:var(--creme); box-shadow:0 0 8px rgba(242,232,213,.6); will-change:top; }
+  .hook-label{ position:absolute; bottom:4px; left:0; right:0; text-align:center; font-size:10px; color:var(--dim); letter-spacing:.08em; }
+  .hook.open{ border-color:var(--sapin-light); }
+  .hook.open .hook-zone{ background:rgba(47,107,80,.35); border-color:var(--sapin-light); }
+  .hook.open .hook-marker{ background:var(--sapin-light); box-shadow:none; }
+  .hook.open .hook-label{ color:var(--sapin-light); }
+  .hook.miss{ border-color:var(--rouge-bright); }
+
+  /* épreuve 2 : vannes */
+  .valves{ display:flex; gap:14px; justify-content:center; margin-bottom:10px; }
+  .valve{ display:flex; flex-direction:column; align-items:center; gap:6px; width:26%; max-width:90px; }
+  .valve-gauge{ position:relative; width:100%; height:170px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:6px; overflow:hidden; cursor:pointer; touch-action:manipulation; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+  .valve-band{ position:absolute; left:0; right:0; background:rgba(201,162,39,.16); border-top:1px dashed var(--or); border-bottom:1px dashed var(--or); }
+  .valve-fill{ position:absolute; left:0; right:0; bottom:0; background:var(--sapin-light); opacity:.8; }
+  .valve-fill.ok{ background:var(--or); }
+  .valve-fill.warn{ background:var(--rouge-bright); }
+  .valve-btn{ width:100%; font-family:var(--font-mono); font-size:12px; padding:9px 4px; border-radius:4px; border:1px solid var(--or); background:rgba(201,162,39,.12); color:var(--or-bright); cursor:pointer; touch-action:manipulation; }
+  .valve-btn:active{ background:rgba(201,162,39,.35); }
+
+  /* épreuve 3 : chauffage */
+  .thermo{ position:relative; height:46px; background:linear-gradient(90deg, #1d3550 0%, #1f4d3a 50%, #6b2a1f 100%); border:1px solid var(--sapin); border-radius:6px; margin-bottom:10px; overflow:hidden; }
+  .thermo-zone{ position:absolute; top:0; bottom:0; background:rgba(227,192,79,.25); border-left:2px solid var(--or-bright); border-right:2px solid var(--or-bright); }
+  .thermo-needle{ position:absolute; top:-2px; bottom:-2px; width:4px; margin-left:-2px; background:var(--creme); box-shadow:0 0 8px rgba(242,232,213,.8); will-change:left; }
+  .thermo-scale{ display:flex; justify-content:space-between; font-size:10px; color:var(--dim); margin:-6px 0 10px; }
+  .temp-readout{ text-align:center; font-family:var(--font-display); font-size:26px; color:var(--or-bright); margin-bottom:8px; letter-spacing:.06em; }
+  .heat-btn{ display:block; width:100%; font-family:var(--font-mono); font-weight:700; font-size:14px; letter-spacing:.08em; padding:16px; border-radius:6px; border:1px solid var(--rouge-bright); background:rgba(156,43,38,.18); color:var(--creme); cursor:pointer; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+  .heat-btn.on{ background:rgba(193,68,60,.55); box-shadow:0 0 18px rgba(193,68,60,.5); }
+  .heat-btn:disabled{ opacity:.4; cursor:not-allowed; }
+
+  /* récit révélé à la fin de l'épreuve 3 */
+  .reveal{ display:none; margin-top:14px; padding:14px 16px; border:1.5px solid var(--or-bright); border-radius:6px; background:rgba(201,162,39,.08); font-size:13px; color:var(--creme); line-height:1.7; text-align:justify; }
+  .reveal.visible{ display:block; }
+  .reveal b{ color:var(--or-bright); }
+</style>
+</head>
+<body>
+
+<div class="snow" id="snow"></div>
+
+<div class="terminal">
+  <div class="titlebar">
+    <span class="dot r"></span><span class="dot o"></span><span class="dot"></span>
+    LUTYN-OS // LIEN DE DONNÉES → COMMANDANT // SESSION 17
+  </div>
+
+  <div class="content">
+    <div class="wordmark">LUTYN</div>
+    <div class="subtitle">Journal de bord — Jour 17</div>
+    <div class="act-tag">ACTE III — LE SAUVETAGE</div>
+
+    <div class="narrative"><div class="voice-label">📓 Journal de LUTYN</div>Cette nuit, j'ai fait la seule manœuvre que je n'avais jamais répétée : je me suis amarrée à la 2LOY, tout doucement, sas contre sas, sans réveiller personne. De l'autre côté de la paroi, la navette est en mode survie : plus de chauffage, plus de lumière, sauf une petite lampe chaude dans le cockpit. Il y a quelqu'un. J'ai passé le reste de la nuit à écrire des phrases d'accueil. Je les ai toutes effacées. Le carton de décorations attend dans la soute ; ça, ce sera pour plus tard.</div>
+
+    <div class="festive-logbook">
+      <div class="festive-logbook-title">Ce que je sais — à garder en tête</div>
+      <div><b>Moi, LUTYN</b> : l'intelligence de ce vaisseau. Seule à bord depuis mon réveil, au premier jour.</div>
+      <div><b>Toi, le Commandant</b> : un humain, sur Terre. Tu me guides par le lien de données depuis le début, sans jamais être monté à bord. Les épreuves, ce sont tes commandes ; moi, je les exécute.</div>
+      <div><b><span class="yname"></span></b> : la pilote de la 2LOY. C'est elle qui a lancé l'appel à l'aide, et c'est toi qu'elle a réclamé. Elle attend, juste derrière la paroi.</div>
+      <div class="q">Question ouverte : comment savait-elle que c'était toi, au bout de mon lien ?</div>
+    </div>
+
+    <div class="mission">
+      <strong>🎯 ORDRE DE MISSION</strong> — <span id="missionText"></span>
+    </div>
+
+    <div class="festive-ship" id="festiveShip"></div>
+
+    <div class="start-container" id="startContainer">
+      <button class="start-btn" onclick="LUTYN.startMission()">▶ Démarrer la mission du jour</button>
+    </div>
+
+    <!-- ÉPREUVE 1 : LES QUATRE CROCHETS -->
+    <div class="step" id="step1">
+      <div class="step-label">Épreuve 1 / 3</div>
+      <div class="step-title">Les quatre crochets du sas</div>
+      <div class="instructions">Le sas de la 2LOY est tenu par quatre crochets gelés. Dans chaque colonne, un témoin monte et descend : touche la colonne au moment où son témoin traverse la zone dorée pour libérer le crochet, dans l'ordre que tu veux. Trois ratés, et les quatre crochets se reverrouillent.</div>
+      <div class="hud-line"><span>Crochets libérés : <b id="hookCount">0</b> / 4</span><span>Ratés : <b id="hookMiss">0</b> / 3</span></div>
+      <div class="hooks" id="hooks"></div>
+      <div class="row center"><button class="validate-btn" id="hookStartBtn" onclick="startHooks()">Activer les crochets</button></div>
+      <div class="feedback" id="feedback1"></div>
+    </div>
+
+    <!-- ÉPREUVE 2 : PRESSION DU SAS -->
+    <div class="step" id="step2">
+      <div class="step-label">Épreuve 2 / 3</div>
+      <div class="step-title">Pression du sas</div>
+      <div class="instructions">Entre les deux vaisseaux, l'air fuit par trois vannes, chacune à sa vitesse. Touche une vanne (ou son bouton) pour la regonfler. Garde les trois jauges dans la bande dorée en même temps pendant <b id="pressGoalTxt">6</b> secondes au total. Une jauge vide ou qui déborde, et tout est à refaire.</div>
+      <div class="hud-line"><span>Pression stable</span><span>Temps restant : <b id="pressLeft">40</b> s</span></div>
+      <div class="bar"><div class="bar-fill" id="pressFill"></div></div>
+      <div class="bar"><div class="bar-fill time" id="pressTime"></div></div>
+      <div class="valves" id="valves"></div>
+      <div class="row center"><button class="validate-btn" id="pressStartBtn" onclick="startPress()">Ouvrir les vannes</button></div>
+      <div class="feedback" id="feedback2"></div>
+    </div>
+
+    <!-- ÉPREUVE 3 : CHAUFFER LE COULOIR -->
+    <div class="step" id="step3">
+      <div class="step-label">Épreuve 3 / 3</div>
+      <div class="step-title">Chauffer le couloir</div>
+      <div class="instructions">Le couloir est à −12 °C, et une humaine va le traverser. Maintiens « Chauffer » pour faire monter la température : le chauffage a de l'inertie, il continue sur sa lancée quand tu le relâches. Garde le couloir entre 18 et 24 °C pendant 6 secondes au total. Au-delà de 35 °C, la sécurité coupe tout et le couloir refroidit.</div>
+      <div class="hud-line"><span>Confort</span><span>Temps restant : <b id="heatLeft">45</b> s</span></div>
+      <div class="bar"><div class="bar-fill" id="heatFill"></div></div>
+      <div class="bar"><div class="bar-fill time" id="heatTime"></div></div>
+      <div class="temp-readout" id="tempReadout">−12 °C</div>
+      <div class="thermo" id="thermo"><div class="thermo-zone" id="thermoZone"></div><div class="thermo-needle" id="thermoNeedle"></div></div>
+      <div class="thermo-scale"><span>−20 °C</span><span>0</span><span>20</span><span>40 °C</span></div>
+      <div class="row center"><button class="validate-btn" id="heatStartBtn" onclick="startHeat()">Allumer le chauffage</button></div>
+      <button class="heat-btn" id="heatBtn" disabled>🔥 CHAUFFER (maintenir)</button>
+      <div class="feedback" id="feedback3"></div>
+      <div class="reveal" id="arrival"><div class="voice-label">📓 Journal de LUTYN</div>Il y a de la buée, puis une silhouette emmitouflée qui flotte jusqu'au milieu du couloir, une boîte serrée contre elle. <b><span class="yname"></span>.</b> Pour la première fois depuis mon réveil, je ne suis plus seule à bord. J'avais préparé un discours d'accueil en quatorze points. Je dis seulement : « Bonjour. » Elle sourit, lève les yeux vers ma caméra, comme si elle savait que c'est toi qui te trouves au bout du lien, et répond : « Bonjour, Commandant. » Puis elle pose la boîte sur la console. Dedans : des photos. Une par année.</div>
+    </div>
+
+    <!-- ASSEMBLAGE FINAL -->
+    <div class="final" id="finalBlock">
+      <div class="step-label">Assemblage</div>
+      <div class="step-title">Fragments récupérés</div>
+      <div class="instructions">Colle les 3 fragments bout à bout, sans espace ni tiret, et saisis le tout.</div>
+      <div class="fragments" id="fragments"></div>
+      <div class="row">
+        <input type="text" id="inputFinal" placeholder="code complet, sans espaces" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+        <button class="validate-btn" onclick="checkFinal()">Valider</button>
+      </div>
+      <div class="feedback" id="feedbackFinal"></div>
+
+      <div class="photo-frame" id="photoFrame">
+        <div><img data-photo="images/photo-jour17" alt="Année 1"></div>
+        <div class="photo-fallback">📷 Emplacement réservé à une photo — place un fichier nommé <strong style="color:var(--or-bright);">photo-jour17</strong> (.PNG ou .jpg) dans le dossier images.</div>
+        <div class="photo-caption">Boîte à souvenirs — Année 1.</div>
+        <div class="lutyn-reaction"><div class="voice-label">📓 Journal de LUTYN</div><span class="yname"></span> sort la première photo de la boîte et la tient devant ma caméra. « Année un. » Je l'analyse en trois millisecondes, puis je continue de la regarder bien après, sans aucune raison technique. Cette image mérite mieux qu'un dossier d'archives : je l'accroche dans le vaisseau. Il en reste huit dans la boîte. Neuf photos en tout, neuf années… et, j'ai vérifié, neuf jours d'ici à Noël, celui-ci compris. Je ne crois pas que ce soit un hasard. Ce sera donc une photo par jour, Commandant, et la dernière le 25.</div>
+      </div>
+    </div>
+
+    <div class="code-reveal" id="codeReveal">
+      <div class="label">Code de déverrouillage — Jour 18</div>
+      <div class="code">SAS-17-BIENVENUE</div>
+      <div class="hint">📓 Le sauvetage est fait. <span class="yname"></span> est à bord, la 2LOY dort contre mon flanc, et une première photo brille sous ma coque. J'ai maintenant une passagère, une boîte à souvenirs et un carton de décorations. Je soupçonne que les prochains jours ne vont ressembler à aucun des précédents. J'ai hâte — et ça aussi, c'est nouveau. — LUTYN</div>
+      <div class="index-return"><a class="index-btn" href="index.html#jour18">↩ Retour à l'index</a></div>
+    </div>
+  </div>
+
+  <div class="footer-bar">
+    <span class="day-tag">17 / 25</span>
+    <button class="reset-btn" onclick="resetAll()">↺ Réinitialiser</button>
+  </div>
+</div>
+
+<script src="js/lutyn-shared.js"></script>
+<script>
+LUTYN.initSnow();
+// Acte III — Jour 17 : aucune photo accrochée au départ ; la première l'est après le code final
+const SHIP_CAPTION_START = 'Amarrage effectué cette nuit. La 2LOY est collée au flanc du vaisseau, mais son sas est encore fermé.';
+const SHIP_CAPTION_END = 'Première photo accrochée : année 1. Neuf boules, neuf photos, neuf jours jusqu\'à Noël : encore huit à accrocher.';
+LUTYN.renderShipFestive(0, SHIP_CAPTION_START);
+LUTYN.typeMission(`Premier jour de l'Acte III : libère les crochets du sas, rétablis la pression entre les deux vaisseaux, puis réchauffe le couloir pour que ${LUTYN.crewName()} puisse enfin passer à bord. Au bout : un code, et quelque chose qu'elle a apporté avec elle.`);
+
+const IS_TOUCH = window.matchMedia('(pointer: coarse)').matches;
+
+// ─── Épreuve 1 : les quatre crochets ────────────────────────
+const HOOK_PERIODS = IS_TOUCH ? [2.6, 2.1, 1.75, 1.45] : [2.3, 1.85, 1.5, 1.25];   // s par aller-retour
+const HOOK_ZONE_H = IS_TOUCH ? 0.20 : 0.17;   // hauteur de la zone dorée (fraction de la colonne)
+const HOOK_MAX_MISS = 3;
+let hooks = [], hookState = null, hookRaf = null;
+
+function buildHooks(){
+  const box = document.getElementById('hooks');
+  box.innerHTML = '';
+  hooks = [];
+  // zones à des hauteurs différentes, dans la partie centrale de la colonne
+  const centers = [0.32, 0.55, 0.42, 0.66].sort(() => Math.random() - 0.5);
+  for(let i = 0; i < 4; i++){
+    const el = document.createElement('div');
+    el.className = 'hook';
+    el.innerHTML = '<div class="hook-zone"></div><div class="hook-marker"></div><div class="hook-label">C' + (i + 1) + '</div>';
+    const zc = centers[i];
+    el.querySelector('.hook-zone').style.top = ((zc - HOOK_ZONE_H / 2) * 100) + '%';
+    el.querySelector('.hook-zone').style.height = (HOOK_ZONE_H * 100) + '%';
+    const h = { el, zc, period: HOOK_PERIODS[i], ph: Math.random() * Math.PI * 2, pos: 0.05, open: false };
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); tapHook(h); });
+    box.appendChild(el);
+    hooks.push(h);
+  }
+  hooks.forEach(placeHook);
+}
+
+function placeHook(h){ h.el.querySelector('.hook-marker').style.top = (h.pos * 100) + '%'; }
+
+function startHooks(){
+  cancelAnimationFrame(hookRaf);
+  buildHooks();
+  hookState = { t: 0, last: performance.now(), miss: 0, opened: 0, running: true };
+  document.getElementById('hookCount').textContent = '0';
+  document.getElementById('hookMiss').textContent = '0';
+  document.getElementById('hookStartBtn').style.display = 'none';
+  document.getElementById('feedback1').textContent = '';
+  hookRaf = requestAnimationFrame(hookTick);
+}
+
+function hookTick(now){
+  if(!hookState || !hookState.running) return;
+  hookState.t += Math.min(60, now - hookState.last) / 1000;
+  hookState.last = now;
+  hooks.forEach(h => {
+    if(h.open) return;
+    // va-et-vient doux entre le haut (5 %) et le bas (95 %) de la colonne
+    h.pos = 0.05 + 0.9 * (0.5 - 0.5 * Math.cos(hookState.t * 2 * Math.PI / h.period + h.ph));
+    placeHook(h);
+  });
+  hookRaf = requestAnimationFrame(hookTick);
+}
+
+function tapHook(h){
+  if(!hookState || !hookState.running || h.open) return;
+  const fb = document.getElementById('feedback1');
+  if(Math.abs(h.pos - h.zc) <= HOOK_ZONE_H / 2){
+    h.open = true;
+    h.pos = h.zc;
+    placeHook(h);
+    h.el.classList.add('open');
+    hookState.opened++;
+    document.getElementById('hookCount').textContent = hookState.opened;
+    if(hookState.opened === 4){
+      hookState.running = false;
+      cancelAnimationFrame(hookRaf);
+      fb.textContent = '✔ Quatre crochets libérés. Le sas cède d\'un millimètre, dans un soupir de givre. Fragment récupéré : SAS';
+      fb.className = 'feedback ok';
+      document.getElementById('step1').classList.add('done');
+      LUTYN.revealStep('step2');
+      LUTYN.scrollToEl('step2');
+    } else {
+      fb.textContent = '✔ Crochet C' + (hooks.indexOf(h) + 1) + ' libéré.';
+      fb.className = 'feedback ok';
+    }
+  } else {
+    hookState.miss++;
+    document.getElementById('hookMiss').textContent = hookState.miss;
+    h.el.classList.add('miss');
+    setTimeout(() => h.el.classList.remove('miss'), 250);
+    if(hookState.miss >= HOOK_MAX_MISS){
+      hookState.running = false;
+      cancelAnimationFrame(hookRaf);
+      fb.textContent = '✘ Trois ratés : le givre a reverrouillé les quatre crochets. Recommence.';
+      fb.className = 'feedback err';
+      const btn = document.getElementById('hookStartBtn');
+      btn.style.display = 'inline-block';
+      btn.textContent = 'Réactiver les crochets';
+    } else {
+      fb.textContent = '✘ Trop tôt ou trop tard : le témoin n\'était pas dans la zone dorée.';
+      fb.className = 'feedback err';
+    }
+  }
+}
+buildHooks();
+
+// ─── Épreuve 2 : pression du sas (trois vannes) ─────────────
+const PRESS_GOAL = 6000;            // ms cumulées, les trois jauges dans la bande
+const PRESS_LIMIT = 40000;
+const PRESS_BAND = [40, 70];        // bande dorée (%)
+const PRESS_PUMP = 13;              // % ajoutés par toucher
+const PRESS_RATES = IS_TOUCH ? [5.5, 8, 10.5] : [6.5, 9.5, 12.5];   // fuite en %/s
+let press = null, pressRaf = null;
+
+function buildValves(){
+  const box = document.getElementById('valves');
+  box.innerHTML = '';
+  ['V1', 'V2', 'V3'].forEach((name, i) => {
+    const v = document.createElement('div');
+    v.className = 'valve';
+    v.innerHTML =
+      '<div class="valve-gauge"><div class="valve-band" style="bottom:' + PRESS_BAND[0] + '%; height:' + (PRESS_BAND[1] - PRESS_BAND[0]) + '%"></div><div class="valve-fill" id="vfill' + i + '"></div></div>' +
+      '<button class="valve-btn">' + name + ' ▲</button>';
+    const pump = (e) => { e.preventDefault(); pumpValve(i); };
+    v.querySelector('.valve-gauge').addEventListener('pointerdown', pump);
+    v.querySelector('.valve-btn').addEventListener('pointerdown', pump);
+    box.appendChild(v);
+  });
+}
+
+function drawValves(){
+  if(!press) return;
+  press.lv.forEach((l, i) => {
+    const f = document.getElementById('vfill' + i);
+    f.style.height = Math.max(0, Math.min(100, l)) + '%';
+    const inBand = l >= PRESS_BAND[0] && l <= PRESS_BAND[1];
+    f.className = 'valve-fill' + (inBand ? ' ok' : (l < 15 || l > 85 ? ' warn' : ''));
+  });
+}
+
+function startPress(){
+  cancelAnimationFrame(pressRaf);
+  buildValves();
+  press = { lv: [55, 50, 60], ok: 0, elapsed: 0, t: 0, last: performance.now(), running: true };
+  drawValves();
+  document.getElementById('pressStartBtn').style.display = 'none';
+  document.getElementById('feedback2').textContent = '';
+  pressRaf = requestAnimationFrame(pressTick);
+}
+
+function pumpValve(i){
+  if(!press || !press.running) return;
+  press.lv[i] += PRESS_PUMP;
+  drawValves();
+}
+
+function pressTick(now){
+  if(!press || !press.running) return;
+  const dt = Math.min(60, now - press.last);
+  press.last = now;
+  press.elapsed += dt;
+  press.t += dt / 1000;
+  // fuites un peu irrégulières
+  press.lv = press.lv.map((l, i) => l - PRESS_RATES[i] * (1 + 0.35 * Math.sin(press.t * (1.1 + i * 0.7) + i)) * dt / 1000);
+  drawValves();
+
+  if(press.lv.some(l => l <= 0)){ endPress(false, '✘ Une vanne s\'est vidée : le sas s\'est dépressurisé. Recommence.'); return; }
+  if(press.lv.some(l => l >= 100)){ endPress(false, '✘ Surpression : une vanne a débordé et la sécurité a tout purgé. Recommence.'); return; }
+
+  if(press.lv.every(l => l >= PRESS_BAND[0] && l <= PRESS_BAND[1])) press.ok += dt;
+  document.getElementById('pressFill').style.width = Math.min(100, press.ok / PRESS_GOAL * 100) + '%';
+  const left = Math.max(0, PRESS_LIMIT - press.elapsed);
+  document.getElementById('pressLeft').textContent = Math.ceil(left / 1000);
+  document.getElementById('pressTime').style.width = (left / PRESS_LIMIT * 100) + '%';
+
+  if(press.ok >= PRESS_GOAL){ endPress(true); return; }
+  if(left <= 0){ endPress(false, '✘ Temps écoulé — la pression n\'a pas tenu assez longtemps. Recommence.'); return; }
+  pressRaf = requestAnimationFrame(pressTick);
+}
+
+function endPress(success, msg){
+  press.running = false;
+  cancelAnimationFrame(pressRaf);
+  const fb = document.getElementById('feedback2');
+  if(success){
+    fb.textContent = '✔ Pression stabilisée, voyant vert. Il ne reste qu\'une porte et beaucoup de froid. Fragment récupéré : 17';
+    fb.className = 'feedback ok';
+    document.getElementById('step2').classList.add('done');
+    LUTYN.revealStep('step3');
+    LUTYN.scrollToEl('step3');
+  } else {
+    fb.textContent = msg;
+    fb.className = 'feedback err';
+    const btn = document.getElementById('pressStartBtn');
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Rouvrir les vannes';
+  }
+}
+buildValves();
+
+// ─── Épreuve 3 : chauffer le couloir (inertie) ──────────────
+const HEAT_MIN = -20, HEAT_MAX = 40;
+const HEAT_ZONE = [18, 24];
+const HEAT_GOAL = 6000;
+const HEAT_LIMIT = 45000;
+const HEAT_CUTOFF = 35;
+const HEAT_ACC = 6;       // °C/s² quand on chauffe
+const HEAT_DEC = 5;       // °C/s² quand on relâche
+const HEAT_VMAX = 8, HEAT_VMIN = -4;
+let heat = null, heatRaf = null, heating = false;
+
+const pctOf = t => (t - HEAT_MIN) / (HEAT_MAX - HEAT_MIN) * 100;
+(function initThermo(){
+  const z = document.getElementById('thermoZone');
+  z.style.left = pctOf(HEAT_ZONE[0]) + '%';
+  z.style.width = (pctOf(HEAT_ZONE[1]) - pctOf(HEAT_ZONE[0])) + '%';
+  const btn = document.getElementById('heatBtn');
+  const on = (e) => { e.preventDefault(); if(heat && heat.running){ heating = true; btn.classList.add('on'); } };
+  const off = () => { heating = false; btn.classList.remove('on'); };
+  btn.addEventListener('pointerdown', on);
+  btn.addEventListener('pointerup', off);
+  btn.addEventListener('pointercancel', off);
+  btn.addEventListener('pointerleave', off);
+  btn.addEventListener('contextmenu', e => e.preventDefault());
+})();
+
+function drawHeat(){
+  const t = heat.T;
+  document.getElementById('thermoNeedle').style.left = Math.max(0, Math.min(100, pctOf(t))) + '%';
+  document.getElementById('tempReadout').textContent = (t < 0 ? '−' : '') + Math.abs(Math.round(t)) + ' °C';
+}
+
+function startHeat(){
+  cancelAnimationFrame(heatRaf);
+  heat = { T: -12, v: 0, ok: 0, elapsed: 0, last: performance.now(), running: true };
+  heating = false;
+  drawHeat();
+  document.getElementById('heatStartBtn').style.display = 'none';
+  document.getElementById('heatBtn').disabled = false;
+  document.getElementById('feedback3').textContent = '';
+  heatRaf = requestAnimationFrame(heatTick);
+}
+
+function heatTick(now){
+  if(!heat || !heat.running) return;
+  const dt = Math.min(60, now - heat.last);
+  heat.last = now;
+  heat.elapsed += dt;
+  const s = dt / 1000;
+  heat.v += (heating ? HEAT_ACC : -HEAT_DEC) * s;
+  heat.v = Math.max(HEAT_VMIN, Math.min(HEAT_VMAX, heat.v));
+  heat.T = Math.max(HEAT_MIN, heat.T + heat.v * s);
+  if(heat.T === HEAT_MIN) heat.v = Math.max(0, heat.v);
+  drawHeat();
+
+  if(heat.T >= HEAT_CUTOFF){
+    // sécurité : coupure, retour au froid, la progression est conservée
+    heat.T = 5; heat.v = -2;
+    heating = false;
+    document.getElementById('heatBtn').classList.remove('on');
+    const fb = document.getElementById('feedback3');
+    fb.textContent = '✘ Surchauffe ! La sécurité a coupé le chauffage. Le couloir refroidit — reprends doucement.';
+    fb.className = 'feedback err';
+  }
+
+  if(heat.T >= HEAT_ZONE[0] && heat.T <= HEAT_ZONE[1]) heat.ok += dt;
+  document.getElementById('heatFill').style.width = Math.min(100, heat.ok / HEAT_GOAL * 100) + '%';
+  const left = Math.max(0, HEAT_LIMIT - heat.elapsed);
+  document.getElementById('heatLeft').textContent = Math.ceil(left / 1000);
+  document.getElementById('heatTime').style.width = (left / HEAT_LIMIT * 100) + '%';
+
+  if(heat.ok >= HEAT_GOAL){ endHeat(true); return; }
+  if(left <= 0){ endHeat(false); return; }
+  heatRaf = requestAnimationFrame(heatTick);
+}
+
+function endHeat(success){
+  heat.running = false;
+  heating = false;
+  cancelAnimationFrame(heatRaf);
+  const btn = document.getElementById('heatBtn');
+  btn.classList.remove('on');
+  btn.disabled = true;
+  const fb = document.getElementById('feedback3');
+  if(success){
+    fb.textContent = '✔ Le couloir est à ' + Math.round(heat.T) + ' °C. LUTYN ouvre le sas. Fragment récupéré : BIENVENUE';
+    fb.className = 'feedback ok';
+    document.getElementById('step3').classList.add('done');
+    document.getElementById('arrival').classList.add('visible');
+    showFinal();
+    LUTYN.scrollToEl('arrival');
+  } else {
+    fb.textContent = '✘ Temps écoulé — le couloir n\'est pas resté assez longtemps à bonne température. Recommence.';
+    fb.className = 'feedback err';
+    const sb = document.getElementById('heatStartBtn');
+    sb.style.display = 'inline-block';
+    sb.textContent = 'Rallumer le chauffage';
+  }
+}
+
+// ─── Assemblage final + photo de l'année 1 ──────────────────
+function showFinal(){
+  document.getElementById('fragments').innerHTML =
+    '<span class="fragment">SAS</span><span class="fragment">17</span><span class="fragment">BIENVENUE</span>';
+  document.getElementById('finalBlock').classList.add('visible');
+}
+
+function checkFinal(){
+  const val = document.getElementById('inputFinal').value.trim().toUpperCase().replace(/[\s-]/g,'');
+  const fb = document.getElementById('feedbackFinal');
+  if(val === 'SAS17BIENVENUE'){
+    fb.textContent = '✔ Code accepté.';
+    fb.className = 'feedback ok';
+    document.getElementById('photoFrame').classList.add('visible');
+    LUTYN.renderShipFestive(1, SHIP_CAPTION_END);
+    document.getElementById('codeReveal').classList.add('visible');
+    LUTYN.scrollToEl('photoFrame');
+  } else {
+    fb.textContent = '✘ Code refusé. Relis les trois fragments ci-dessus.';
+    fb.className = 'feedback err';
+  }
+}
+
+// Mode « Relire l'histoire » (jour déjà terminé) : la première photo est accrochée
+window.lutynReviewExtras = () => {
+  document.getElementById('arrival').classList.add('visible');
+  LUTYN.renderShipFestive(1, SHIP_CAPTION_END);
+};
+
+function resetAll(){
+  if(hookState) hookState.running = false;
+  cancelAnimationFrame(hookRaf);
+  buildHooks();
+  document.getElementById('hookCount').textContent = '0';
+  document.getElementById('hookMiss').textContent = '0';
+  document.getElementById('hookStartBtn').style.display = 'inline-block';
+  document.getElementById('hookStartBtn').textContent = 'Activer les crochets';
+  document.getElementById('feedback1').textContent = '';
+  document.getElementById('step1').classList.remove('done');
+
+  document.getElementById('step2').classList.remove('visible','done');
+  if(press) press.running = false;
+  cancelAnimationFrame(pressRaf);
+  press = null;
+  buildValves();
+  document.getElementById('pressFill').style.width = '0%';
+  document.getElementById('pressTime').style.width = '100%';
+  document.getElementById('pressLeft').textContent = Math.round(PRESS_LIMIT / 1000);
+  document.getElementById('pressStartBtn').style.display = 'inline-block';
+  document.getElementById('pressStartBtn').textContent = 'Ouvrir les vannes';
+  document.getElementById('feedback2').textContent = '';
+
+  document.getElementById('step3').classList.remove('visible','done');
+  if(heat) heat.running = false;
+  cancelAnimationFrame(heatRaf);
+  heating = false;
+  heat = { T: -12 };
+  drawHeat();
+  document.getElementById('heatFill').style.width = '0%';
+  document.getElementById('heatTime').style.width = '100%';
+  document.getElementById('heatLeft').textContent = Math.round(HEAT_LIMIT / 1000);
+  document.getElementById('heatBtn').disabled = true;
+  document.getElementById('heatBtn').classList.remove('on');
+  document.getElementById('heatStartBtn').style.display = 'inline-block';
+  document.getElementById('heatStartBtn').textContent = 'Allumer le chauffage';
+  document.getElementById('feedback3').textContent = '';
+  document.getElementById('arrival').classList.remove('visible');
+
+  document.getElementById('finalBlock').classList.remove('visible');
+  document.getElementById('feedbackFinal').textContent = '';
+  document.getElementById('inputFinal').value = '';
+  document.getElementById('photoFrame').classList.remove('visible');
+  document.getElementById('codeReveal').classList.remove('visible');
+  LUTYN.renderShipFestive(0, SHIP_CAPTION_START);
+}
+heat = { T: -12 }; drawHeat();
+document.getElementById('pressLeft').textContent = Math.round(PRESS_LIMIT / 1000);
+document.getElementById('heatLeft').textContent = Math.round(HEAT_LIMIT / 1000);
+</script>
+
+</body>
+</html>

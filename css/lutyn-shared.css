@@ -1,0 +1,310 @@
+/* ============================================================
+   LUTYN — Feuille de style partagée
+   À inclure dans chaque page de jour via :
+   <link rel="stylesheet" href="css/lutyn-shared.css">
+   Les styles propres à un jour (mini-jeux spécifiques) restent
+   dans un <style> local à chaque fichier jourX.html.
+
+   Organisation par sections (même découpage que js/lutyn-shared.js) :
+     [COMMUN]   tous les actes — toute modification impacte les 25
+                jours : retester un jour de chaque acte construit.
+     [ACTE I]   jours 1-8   — schéma du vaisseau (.ship-*, .zone-*)
+     [ACTE II]  jours 9-16  — carte du trajet (.trip-map*, .map-*)
+     [ACTE III] jours 17-25 — vaisseau décoré (.festive-*)
+   Règle : un acte n'utilise ni ne modifie les classes d'un autre acte.
+   ============================================================ */
+
+/* ══════════════════════════════════════════════════════════
+   [COMMUN] — tous les actes
+   ══════════════════════════════════════════════════════════ */
+
+:root{
+  --bg-void:#060907;
+  --bg-panel:#0d1712;
+  --bg-panel-2:#111f18;
+  --sapin:#1f4d3a;
+  --sapin-light:#2f6b50;
+  --rouge:#9c2b26;
+  --rouge-bright:#c1443c;
+  --or:#c9a227;
+  --or-bright:#e3c04f;
+  --creme:#f2e8d5;
+  --dim:#6f8f7c;
+  --font-mono:'JetBrains Mono', monospace;
+  --font-display:'Orbitron', sans-serif;
+}
+*{box-sizing:border-box;}
+
+body{
+  margin:0; min-height:100vh;
+  background:radial-gradient(ellipse at 50% -10%, #0d1a13 0%, var(--bg-void) 60%);
+  color:var(--creme); font-family:var(--font-mono);
+  display:flex; justify-content:center; padding:24px 14px 60px; position:relative; overflow-x:hidden;
+}
+body::before{
+  content:""; position:fixed; inset:0;
+  background-image:
+    radial-gradient(1px 1px at 20% 30%, rgba(242,232,213,.5) 0, transparent 60%),
+    radial-gradient(1px 1px at 70% 60%, rgba(242,232,213,.35) 0, transparent 60%),
+    radial-gradient(1.5px 1.5px at 40% 80%, rgba(242,232,213,.4) 0, transparent 60%),
+    radial-gradient(1px 1px at 85% 15%, rgba(242,232,213,.3) 0, transparent 60%),
+    radial-gradient(1px 1px at 55% 45%, rgba(242,232,213,.25) 0, transparent 60%);
+  pointer-events:none; z-index:0;
+}
+
+/* ─ neige ─ */
+.snow{ position:fixed; inset:0; pointer-events:none; z-index:5; overflow:hidden; }
+.flake{ position:absolute; top:-10px; color:var(--or-bright); opacity:.35; font-size:11px; animation:fall linear infinite; }
+@keyframes fall{ to{ transform:translateY(110vh); } }
+
+/* ─ terminal ─ */
+.terminal{
+  position:relative; z-index:1; width:100%; max-width:640px;
+  background:linear-gradient(180deg, var(--bg-panel) 0%, #0a140f 100%);
+  border:1px solid var(--sapin); border-radius:6px;
+  box-shadow:0 0 0 1px rgba(31,77,58,.3), 0 30px 60px -20px rgba(0,0,0,.7), inset 0 0 40px rgba(31,77,58,.08);
+  overflow:hidden;
+}
+.terminal::after{
+  content:"";
+  position:absolute; inset:0;
+  background:repeating-linear-gradient(
+    to bottom, rgba(255,255,255,0.025) 0px, rgba(255,255,255,0.025) 1px, transparent 1px, transparent 3px
+  );
+  pointer-events:none; mix-blend-mode:overlay;
+}
+.titlebar{
+  display:flex; align-items:center; gap:8px; padding:10px 16px;
+  background:#0a1410; border-bottom:1px solid var(--sapin);
+  font-size:11px; letter-spacing:.12em; color:var(--dim);
+}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--sapin-light);opacity:.6;}
+.dot.r{background:var(--rouge-bright);} .dot.o{background:var(--or);}
+.content{ padding:26px 22px 30px; }
+
+/* ─ titres ─ */
+.wordmark{
+  font-family:var(--font-display); font-weight:800; font-size:clamp(28px, 8vw, 40px);
+  letter-spacing:.14em; color:var(--or-bright); text-shadow:0 0 18px rgba(201,162,39,.35); margin:0 0 2px;
+}
+.subtitle{ font-size:12px; letter-spacing:.2em; color:var(--dim); text-transform:uppercase; margin-bottom:18px; }
+
+/* ─ effet de frappe ─ */
+.typed-cursor{
+  display:inline-block; width:8px; height:14px; background:var(--or-bright);
+  margin-left:2px; vertical-align:middle; animation:blink 1s steps(1) infinite;
+}
+@keyframes blink{ 50%{ opacity:0; } }
+
+/* ─ texte narratif / mission ─ */
+.narrative{ font-size:13px; color:var(--dim); font-style:italic; margin-bottom:16px; text-align:justify; }
+.mission{
+  font-size:12px; color:var(--sapin-light); background:rgba(31,77,58,.1);
+  border:1px solid var(--sapin); border-radius:4px; padding:12px 14px; margin-bottom:22px; text-align:justify;
+}
+.mission strong{ color:var(--or); letter-spacing:.1em; }
+/* ─ [COMMUN] étiquette de la voix qui parle (à partir du Jour 8) :
+     📓 Journal de LUTYN (« je ») · 🎯 Ordre de mission (« tu » = le Commandant) · 📡 Message entrant ─ */
+.voice-label{ font-size:10.5px; letter-spacing:.15em; text-transform:uppercase; color:var(--or); font-style:normal; margin-bottom:6px; }
+
+/* ══════════════════════════════════════════════════════════
+   [ACTE I] — jours 1 à 8 — schéma du vaisseau (LUTYN.renderShip)
+   Ne pas modifier pour un autre acte.
+   ══════════════════════════════════════════════════════════ */
+.ship-diagram{
+  background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:4px;
+  padding:14px 16px 8px; margin-bottom:22px;
+}
+.ship-diagram-title{ font-size:11px; letter-spacing:.15em; text-transform:uppercase; color:var(--or); margin-bottom:8px; }
+.ship-diagram svg{ width:100%; height:auto; display:block; }
+.ship-diagram-caption{ font-size:11px; color:var(--dim); font-style:italic; margin-top:8px; }
+.zone-rect, .hull-static{ stroke:var(--sapin); stroke-width:1.5; fill:rgba(31,77,58,.12); transition:.3s; }
+.zone-rect.active{ stroke:var(--or); fill:rgba(201,162,39,.18); }
+.antenna-line{ stroke:var(--sapin); stroke-width:1.5; }
+.antenna-line.active{ stroke:var(--or); }
+.zone-label{ font-family:var(--font-mono); font-size:7.5px; fill:var(--dim); letter-spacing:.04em; text-anchor:middle; text-transform:uppercase; }
+.zone-label.active{ fill:var(--or-bright); }
+.signal-ping{ fill:none; stroke:var(--or-bright); stroke-width:1.5; animation:pingring 1.6s ease-out infinite; }
+@keyframes pingring{ 0%{ r:4; opacity:1; } 100%{ r:16; opacity:0; } }
+
+/* ══════════════════════════════════════════════════════════
+   [COMMUN] — tous les actes (suite)
+   ══════════════════════════════════════════════════════════ */
+
+/* ─ [COMMUN] bouton démarrer ─ */
+.start-container{ display:none; text-align:center; margin:26px 0; }
+.start-btn{
+  background:var(--or); border:1px solid var(--or-bright); color:var(--bg-void);
+  font-family:var(--font-mono); font-weight:700; font-size:13px; letter-spacing:.08em;
+  padding:12px 24px; border-radius:4px; cursor:pointer; touch-action:manipulation;
+}
+.start-btn:hover{ background:var(--or-bright); }
+
+/* ─ étapes ─ */
+.step{ margin-top:26px; opacity:0; max-height:0; overflow:hidden; transition:opacity .5s ease; }
+.step.visible{ opacity:1; max-height:none; }
+.step-label{ font-size:11px; letter-spacing:.18em; text-transform:uppercase; color:var(--or); margin-bottom:8px; display:flex; align-items:center; gap:8px; }
+.step-label::before{ content:"◈"; color:var(--or); }
+.step.done .step-label{ color:var(--sapin-light); }
+.step.done .step-label::before{ content:"✔"; color:var(--sapin-light); }
+.step-title{ font-size:15.5px; color:var(--creme); margin-bottom:10px; font-weight:500; }
+.instructions{ font-size:12.5px; color:var(--dim); margin-bottom:14px; text-align:justify; }
+
+/* ─ boutons / champs communs ─ */
+.row{ display:flex; gap:10px; margin-top:10px; }
+.row.center{ justify-content:center; }
+.validate-btn{
+  background:var(--sapin); border:1px solid var(--sapin-light); color:var(--creme);
+  font-family:var(--font-mono); font-size:12.5px; letter-spacing:.05em; padding:9px 16px; border-radius:4px; cursor:pointer;
+  touch-action:manipulation;
+}
+.validate-btn:hover{ background:var(--sapin-light); }
+.validate-btn:disabled{ opacity:.4; cursor:not-allowed; background:var(--bg-panel-2); border-color:var(--sapin); color:var(--dim); }
+.feedback{ font-size:12px; margin-top:8px; min-height:16px; }
+.feedback.err{ color:var(--rouge-bright); }
+.feedback.ok{ color:var(--sapin-light); }
+
+input[type=text]{
+  background:var(--bg-panel-2); border:1px solid var(--sapin); color:var(--or-bright);
+  font-family:var(--font-mono); font-size:14px; padding:10px 12px; border-radius:4px; letter-spacing:.08em; flex:1;
+}
+input[type=text]:focus{ outline:none; border-color:var(--or); }
+
+/* ─ [COMMUN] badges (épisode spécial, acte) ─ */
+.special-tag, .act-tag{
+  display:inline-block; font-size:10.5px; letter-spacing:.15em; color:var(--bg-void);
+  padding:3px 8px; border-radius:3px; margin:0 6px 18px 0; font-weight:700;
+}
+.special-tag{ background:var(--or-bright); }
+.act-tag{ background:var(--sapin-light); }
+
+/* ─ [COMMUN] fragments / assemblage final ─ */
+.fragments{ display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }
+.fragment{ border:1px solid var(--sapin-light); background:rgba(201,162,39,.08); color:var(--or-bright); padding:6px 10px; border-radius:4px; font-size:12.5px; letter-spacing:.08em; }
+.final{ margin-top:30px; padding-top:20px; border-top:1px dashed var(--sapin); display:none; }
+.final.visible{ display:block; }
+
+/* ─ [COMMUN] jour déjà terminé : encadré + mode « Relire l'histoire » ─ */
+.done-banner{ border:1px solid var(--sapin-light); background:rgba(47,107,80,.12); border-radius:6px; padding:12px 14px; margin-bottom:18px; }
+.done-title{ font-size:12px; letter-spacing:.15em; text-transform:uppercase; color:var(--sapin-light); margin-bottom:6px; }
+.done-text{ font-size:12.5px; color:var(--dim); margin-bottom:10px; text-align:justify; }
+.done-actions{ display:flex; flex-wrap:wrap; gap:8px; }
+/* En relecture : dans chaque épreuve, seuls l'intitulé, le titre et les passages d'histoire restent visibles */
+.review-mode .step > :not(.step-label):not(.step-title):not(.header-reveal):not(.lloy-message):not(.reverse-note):not(.manual-note):not(.reread):not(.reveal):not(.recall){ display:none !important; }
+.review-mode .step{ margin-top:16px; }
+.review-mode .step-title{ margin-bottom:4px; }
+/* En relecture : la saisie du code final est inutile */
+.review-mode .final .row, .review-mode #feedbackFinal, .review-mode .final > .instructions{ display:none !important; }
+
+/* ─ [COMMUN] bloc photo (Jours 3, 8, 11, 16, 20, 25) : caché tant que le bon code n'est pas saisi ─ */
+.photo-frame{ display:none; margin:20px 0; text-align:center; }
+.photo-frame.visible{ display:block; }
+.photo-frame img{ max-width:100%; border-radius:6px; border:2px solid var(--or); box-shadow:0 0 30px rgba(201,162,39,.3); }
+.photo-fallback{ display:none; padding:40px 20px; border:1px dashed var(--or); border-radius:6px; color:var(--dim); font-size:12px; }
+.photo-caption{ font-size:12px; color:var(--dim); font-style:italic; margin-top:10px; }
+.lutyn-reaction{ font-size:13px; color:var(--creme); margin-top:16px; line-height:1.7; text-align:justify; }
+
+/* ─ code de déverrouillage ─ */
+.code-reveal{ text-align:center; padding:22px 10px; display:none; }
+.code-reveal.visible{ display:block; }
+.code-reveal .label{ font-size:11px; letter-spacing:.2em; color:var(--dim); text-transform:uppercase; margin-bottom:10px; }
+.code-reveal .code{ font-family:var(--font-display); font-size:clamp(20px, 6vw, 28px); letter-spacing:.14em; color:var(--or-bright); }
+.code-reveal .hint{ font-size:12px; color:var(--dim); font-style:italic; margin-top:14px; line-height:1.6; text-align:justify; }
+.code-reveal .index-return{ margin-top:20px; }
+.index-btn{
+  display:inline-block; background:var(--or); border:1px solid var(--or-bright); color:var(--bg-void);
+  font-family:var(--font-mono); font-weight:700; font-size:12.5px; letter-spacing:.06em;
+  padding:11px 22px; border-radius:4px; cursor:pointer; text-decoration:none; touch-action:manipulation;
+}
+.index-btn:hover{ background:var(--or-bright); }
+
+/* ─ pied de page ─ */
+.footer-bar{ display:flex; justify-content:space-between; align-items:center; padding:14px 22px; border-top:1px solid var(--sapin); background:#0a1410; }
+.day-tag{ font-size:11px; letter-spacing:.15em; color:var(--dim); }
+.reset-btn{ background:none; border:1px solid var(--rouge); color:var(--rouge-bright); font-family:var(--font-mono); font-size:11px; letter-spacing:.1em; padding:7px 12px; border-radius:4px; cursor:pointer; touch-action:manipulation; }
+.reset-btn:hover{ background:rgba(156,43,38,.15); }
+
+/* ══════════════════════════════════════════════════════════
+   [ACTE II] — jours 9 à 16 — carte du trajet (LUTYN.renderMap)
+   Classes préfixées "trip-map" / "map-" : aucune n'est utilisée
+   par l'Acte I. Ne pas réutiliser les classes .zone-* / .ship-*.
+   ══════════════════════════════════════════════════════════ */
+.trip-map{ background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:4px; padding:14px 16px 8px; margin-bottom:22px; }
+.trip-map-title{ font-size:11px; letter-spacing:.15em; text-transform:uppercase; color:var(--or); margin-bottom:8px; }
+.trip-map svg{ width:100%; height:auto; display:block; }
+.trip-map-caption{ font-size:11px; color:var(--dim); font-style:italic; margin-top:8px; text-align:justify; }
+.map-route-todo{ fill:none; stroke:var(--sapin-light); stroke-width:1.5; stroke-dasharray:4 5; opacity:.7; }
+.map-route-done{ fill:none; stroke:var(--or); stroke-width:2.2; }
+.map-node{ fill:var(--bg-panel-2); stroke:var(--sapin-light); stroke-width:1.5; }
+.map-node.done{ fill:rgba(201,162,39,.35); stroke:var(--or); }
+.map-label{ font-family:var(--font-mono); font-size:10px; fill:var(--dim); text-anchor:middle; letter-spacing:.03em; }
+.map-label.here{ fill:var(--or-bright); font-weight:700; }
+.map-label.target{ fill:var(--rouge-bright); font-weight:700; }
+.map-ship{ fill:var(--or-bright); filter:drop-shadow(0 0 4px rgba(227,192,79,.8)); }
+.map-target{ fill:var(--rouge-bright); }
+.map-ping{ fill:none; stroke:var(--rouge-bright); stroke-width:1.5; animation:mapping 1.8s ease-out infinite; }
+@keyframes mapping{ 0%{ r:5; opacity:1; } 100%{ r:20; opacity:0; } }
+.map-panel{ fill:rgba(6,9,7,.5); stroke:var(--sapin); }
+.map-hud{ font-family:var(--font-mono); font-size:10px; fill:var(--dim); letter-spacing:.08em; }
+.map-hud.big{ font-size:13px; fill:var(--or-bright); font-weight:700; }
+.map-hud.big.xl{ font-size:24px; }
+.map-hud.big.sm{ font-size:11px; }
+.map-hud-value{ fill:var(--creme); }
+.map-bar-bg{ fill:var(--bg-void); stroke:var(--sapin); }
+.map-bar-fill{ fill:var(--or); }
+
+/* ══════════════════════════════════════════════════════════
+   [ACTE III] — jours 17 à 25 — vaisseau décoré (LUTYN.renderShipFestive)
+   Classes préfixées "festive-" : aucune n'est utilisée par les
+   Actes I et II. Ne pas réutiliser .zone-* / .ship-* / .map-*.
+   ══════════════════════════════════════════════════════════ */
+.festive-ship{ background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:4px; padding:14px 16px 8px; margin-bottom:22px; }
+.festive-title{ font-size:11px; letter-spacing:.15em; text-transform:uppercase; color:var(--or); margin-bottom:8px; }
+.festive-ship svg{ width:100%; height:auto; display:block; }
+.festive-caption{ font-size:11px; color:var(--dim); font-style:italic; margin-top:8px; text-align:justify; }
+.festive-hint{ font-size:11px; color:var(--or); margin-top:6px; text-align:center; }
+.festive-hull{ stroke:var(--sapin-light); stroke-width:1.5; fill:rgba(31,77,58,.18); }
+.festive-seam{ stroke:var(--sapin); stroke-width:1; }
+.festive-antenna{ stroke:var(--sapin-light); stroke-width:1.5; }
+.festive-antenna-tip{ fill:var(--or); }
+.festive-grelot path, .festive-grelot circle{ fill:var(--or-bright); filter:drop-shadow(0 0 3px rgba(227,192,79,.8)); }
+.festive-wire{ fill:none; stroke:var(--sapin-light); stroke-width:1; }
+.festive-bulb{ fill:#24382d; }
+.festive-bulb.on:nth-of-type(3n){ fill:var(--rouge-bright); filter:drop-shadow(0 0 3px var(--rouge-bright)); }
+.festive-bulb.on:nth-of-type(3n+1){ fill:var(--or-bright); filter:drop-shadow(0 0 3px var(--or-bright)); }
+.festive-bulb.on:nth-of-type(3n+2){ fill:#7fd3a4; filter:drop-shadow(0 0 3px #7fd3a4); }
+.festive-bulb.twinkle{ animation:festivetwinkle 1.5s ease-in-out infinite alternate; }
+@keyframes festivetwinkle{ to{ opacity:.35; } }
+.festive-string{ stroke:var(--sapin); stroke-width:1; stroke-dasharray:2 3; }
+.festive-string.on{ stroke:var(--or); stroke-dasharray:none; }
+.festive-bauble{ fill:none; stroke:var(--sapin); stroke-width:1.2; stroke-dasharray:3 3; }
+.festive-bauble.on{ fill:rgba(201,162,39,.25); stroke:var(--or-bright); stroke-width:1.8; stroke-dasharray:none; }
+.festive-bauble.glow{ filter:drop-shadow(0 0 6px rgba(227,192,79,.9)); }
+.festive-bauble-hit{ cursor:pointer; }
+.festive-bauble-hit:hover .festive-bauble{ fill:rgba(227,192,79,.45); }
+.festive-year{ font-family:var(--font-mono); font-size:10px; fill:var(--dim); text-anchor:middle; pointer-events:none; }
+.festive-year.on{ fill:var(--or-bright); font-weight:700; }
+.festive-dock{ fill:var(--sapin-light); }
+.festive-shuttle{ fill:rgba(242,232,213,.15); stroke:var(--creme); stroke-width:1.5; }
+.festive-shuttle-light{ fill:var(--or-bright); filter:drop-shadow(0 0 4px var(--or-bright)); }
+.festive-shuttle-label{ font-family:var(--font-mono); font-size:10px; fill:var(--creme); text-anchor:middle; letter-spacing:.08em; }
+.festive-hud{ font-family:var(--font-mono); font-size:10px; fill:var(--dim); letter-spacing:.08em; }
+.festive-hud-value{ fill:var(--or-bright); font-weight:700; }
+/* visionneuse des photos accrochées */
+.festive-lightbox{ position:fixed; inset:0; z-index:50; background:rgba(6,9,7,.92); display:none; align-items:center; justify-content:center; padding:20px; cursor:pointer; }
+.festive-lightbox.open{ display:flex; }
+.festive-lightbox-inner{ max-width:640px; width:100%; text-align:center; }
+.festive-lightbox-year{ font-family:var(--font-display); font-size:18px; letter-spacing:.2em; color:var(--or-bright); margin-bottom:12px; }
+.festive-lightbox img{ max-width:100%; max-height:70vh; border-radius:6px; border:2px solid var(--or); box-shadow:0 0 30px rgba(201,162,39,.3); }
+.festive-lightbox-caption{ font-size:12px; color:var(--creme); font-style:italic; margin-top:10px; }
+.festive-lightbox-close, .festive-lightbox-missing{ font-size:11px; color:var(--dim); margin-top:12px; }
+/* encadré « Journal de bord : ce que LUTYN sait » */
+.festive-logbook{ border:1px solid var(--or); border-radius:6px; background:rgba(201,162,39,.06); padding:12px 14px; margin-bottom:18px; font-size:12.5px; line-height:1.7; }
+.festive-logbook-title{ font-size:11px; letter-spacing:.15em; text-transform:uppercase; color:var(--or); margin-bottom:6px; }
+.festive-logbook b{ color:var(--or-bright); font-weight:500; }
+.festive-logbook .q{ color:var(--dim); font-style:italic; margin-top:4px; }
+
+/* ─ [COMMUN] accessibilité : animations réduites ─ */
+@media (prefers-reduced-motion: reduce){
+  .flake, .signal-ping, .map-ping, .festive-bulb{ animation:none; }
+}

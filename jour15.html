@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LUTYN — Jour 15</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/lutyn-shared.css">
+<style>
+  /* ─ styles propres au Jour 15 (Acte II) ─ */
+  .hud-line{ display:flex; justify-content:space-between; font-size:12px; color:var(--dim); margin-bottom:6px; gap:8px; }
+  .hud-line b{ color:var(--or-bright); }
+  .bar{ height:8px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:4px; overflow:hidden; margin-bottom:10px; }
+  .bar-fill{ height:100%; width:0%; background:var(--or); }
+  .bar-fill.time{ width:100%; background:var(--sapin-light); }
+
+  /* recharge */
+  .charge{ position:relative; height:44px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:6px; overflow:hidden; margin-bottom:10px; }
+  .charge-fill{ position:absolute; top:0; bottom:0; left:0; width:0%; background:linear-gradient(90deg, var(--sapin-light), var(--or-bright)); }
+  .charge-text{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; letter-spacing:.1em; color:var(--creme); }
+  .tap-btn{
+    width:100%; padding:30px 10px; border-radius:6px; font-family:var(--font-mono); font-weight:700; font-size:16px; letter-spacing:.12em;
+    border:1px solid var(--or); background:rgba(201,162,39,.15); color:var(--or-bright); cursor:pointer;
+    touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; /* none : aucun geste (défilement, zoom) ne « mange » une tape */
+  }
+  .tap-btn:active{ background:rgba(201,162,39,.32); }
+  .tap-btn:disabled{ opacity:.35; cursor:not-allowed; }
+
+  /* cadran à zone mobile */
+  .dial-wrap{ text-align:center; margin-bottom:10px; }
+  .dial{
+    position:relative; width:190px; height:190px; border-radius:50%; margin:0 auto; background:var(--bg-panel-2); border:1px solid var(--sapin);
+    touch-action:none; cursor:grab; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+  }
+  .dial.grabbing{ cursor:grabbing; }
+  .dial.in{ box-shadow:0 0 16px rgba(227,192,79,.45); }
+  .dial-needle{ position:absolute; top:50%; left:50%; width:3px; height:50%; background:var(--or-bright); transform-origin:top center; transform:translateX(-50%) rotate(180deg); pointer-events:none; }
+  .dial-center{ position:absolute; top:50%; left:50%; width:12px; height:12px; margin:-6px 0 0 -6px; border-radius:50%; background:var(--or); pointer-events:none; }
+
+  /* message en mouvement */
+  .words-area{ position:relative; height:290px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:6px; overflow:hidden; margin-bottom:10px; }
+  .word{
+    position:absolute; top:0; left:0; padding:7px 11px; border-radius:6px; font-size:13px; white-space:nowrap;
+    background:rgba(201,162,39,.18); border:1.5px solid var(--or); color:var(--or-bright); cursor:pointer; will-change:transform;
+    touch-action:manipulation; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+  }
+  .word.wrong{ border-color:var(--rouge-bright); background:rgba(156,43,38,.3); }
+  .sentence{ min-height:44px; padding:10px 12px; border:1px dashed var(--sapin); border-radius:6px; margin-bottom:10px; font-size:14px; color:var(--creme); letter-spacing:.04em; text-align:center; }
+  .sentence span{ display:inline-block; margin:2px 4px; color:var(--or-bright); }
+  .sentence span.hint{ color:var(--dim); opacity:.6; }
+  .sentence span.blank{ color:var(--dim); letter-spacing:.1em; }
+  .recall{ margin-bottom:12px; padding:12px 14px; border:1px dashed var(--sapin-light); border-radius:4px; background:rgba(31,77,58,.15); font-size:12.5px; line-height:1.7; color:var(--creme); text-align:justify; }
+  .recall .src{ font-size:10.5px; letter-spacing:.15em; color:var(--dim); margin-bottom:6px; }
+  .recall .q{ color:var(--or-bright); font-style:italic; }
+  .reread{ display:none; margin-top:12px; padding:12px 14px; border:1px solid var(--or); border-radius:4px; background:rgba(201,162,39,.06); font-size:12.5px; line-height:1.7; color:var(--creme); text-align:justify; }
+  .reread.visible{ display:block; }
+  .reread .q{ color:var(--or-bright); font-style:italic; }
+</style>
+</head>
+<body>
+
+<div class="snow" id="snow"></div>
+
+<div class="terminal">
+  <div class="titlebar">
+    <span class="dot r"></span><span class="dot o"></span><span class="dot"></span>
+    LUTYN-OS // LIEN DE DONNÉES → COMMANDANT // SESSION 15
+  </div>
+
+  <div class="content">
+    <div class="wordmark">LUTYN</div>
+    <div class="subtitle">Journal de bord — Jour 15</div>
+    <div class="act-tag">ACTE II — LE VOYAGE</div>
+
+    <div class="narrative"><div class="voice-label">📓 Journal de LUTYN</div>Dernière ligne droite : un long corridor de glace et de silence, si froid que même mes capteurs semblent frissonner. Au bout, quelque part, la 2LOY. Mais sa balise faiblit d'heure en heure, comme une bougie qu'on aurait oubliée près d'une fenêtre ouverte. Si elle s'éteint avant que j'arrive, il n'y aura plus rien à suivre. Pour la première fois depuis le début du voyage, je n'ai plus le temps d'être prudente.</div>
+
+    <div class="mission">
+      <strong>🎯 ORDRE DE MISSION</strong> — <span id="missionText"></span>
+    </div>
+
+    <div class="trip-map" id="tripMap"></div>
+
+    <div class="start-container" id="startContainer">
+      <button class="start-btn" onclick="LUTYN.startMission()">▶ Démarrer la mission du jour</button>
+    </div>
+
+    <!-- ÉPREUVE 1 : RECHARGE -->
+    <div class="step" id="step1">
+      <div class="step-label">Épreuve 1 / 3</div>
+      <div class="step-title">Dégivrage des moteurs</div>
+      <div class="instructions">Le givre bloque les moteurs. Tapote le bouton « CHAUFFE » le plus vite possible pour remplir la jauge jusqu'au bout avant la fin du temps imparti : le froid la fait redescendre dès que tu ralentis.</div>
+      <div class="hud-line"><span>Chauffe des moteurs</span><span>Temps restant : <b id="chargeLeft">5</b> s</span></div>
+      <div class="charge"><div class="charge-fill" id="chargeFill"></div><div class="charge-text" id="chargeText">0 %</div></div>
+      <div class="bar"><div class="bar-fill time" id="chargeTime"></div></div>
+      <button class="tap-btn" id="tapBtn" disabled>CHAUFFE</button>
+      <div class="row center"><button class="validate-btn" id="chargeStartBtn" onclick="startCharge()">Lancer le dégivrage</button></div>
+      <div class="feedback" id="feedback1"></div>
+    </div>
+
+    <!-- ÉPREUVE 2 : CADRAN À ZONE MOBILE -->
+    <div class="step" id="step2">
+      <div class="step-label">Épreuve 2 / 3</div>
+      <div class="step-title">Suivi de la balise</div>
+      <div class="instructions">La balise de la 2LOY dérive autour du vaisseau : sa zone dorée tourne sur le cadran. Fais pivoter l'aiguille pour la garder dans la zone pendant qu'elle se déplace. Il faut cumuler <span class="dial-goal">5</span> secondes dedans avant la fin du temps imparti.</div>
+      <div class="hud-line"><span>Verrouillage : <b id="dialSec">0,0</b> / <span class="dial-goal">5</span> s</span><span>Temps restant : <b id="dialLeft">20</b> s</span></div>
+      <div class="bar"><div class="bar-fill" id="dialFill"></div></div>
+      <div class="bar"><div class="bar-fill time" id="dialTime"></div></div>
+      <div class="dial-wrap"><div class="dial" id="dial"><div class="dial-needle" id="dialNeedle"></div><div class="dial-center"></div></div></div>
+      <div class="row center"><button class="validate-btn" id="dialStartBtn" onclick="startDial()">Accrocher la balise</button></div>
+      <div class="feedback" id="feedback2"></div>
+    </div>
+
+    <!-- ÉPREUVE 3 : MESSAGE EN MOUVEMENT -->
+    <div class="step" id="step3">
+      <div class="step-label">Épreuve 3 / 3</div>
+      <div class="step-title">Le message, relu</div>
+      <div class="recall">
+        <div class="src">📓 JOURNAL DE LUTYN — RAPPEL DU SEPTIÈME JOUR</div>
+        Premier message humain capté, très brouillé. Je l'avais reconstitué ainsi : <span class="q">« ON ARRIVE DEMAIN AVEC UN CÂBLE »</span>. Et si je m'étais trompée ?
+      </div>
+      <div class="instructions">Avec la balise enfin verrouillée, cette même transmission du septième jour arrive aujourd'hui en version propre. La phrase à reconstituer s'affiche à trous : les mots en grisé étaient déjà justes au septième jour. Les mots dérivent dans le givre : touche-les dans l'ordre pour reconstituer la vraie phrase, du premier au dernier. Deux mots sont des restes de parasites — ceux qui avaient trompé LUTYN la première fois — à ignorer. Un mauvais mot, et la phrase se défait.</div>
+      <div class="sentence" id="sentence">…</div>
+      <div class="words-area" id="wordsArea"></div>
+      <div class="row center"><button class="validate-btn" id="wordsStartBtn" onclick="startWords()">Afficher le message</button></div>
+      <div class="reread" id="reread"><div class="voice-label">📓 Journal de LUTYN</div>Je compare avec mes archives du septième jour. À l'époque, j'avais lu : <span class="q">« ON ARRIVE DEMAIN AVEC UN CÂBLE »</span>. J'avais manqué le début, gardé un parasite (« demain ») et confondu « câlin » avec « câble ». Le vrai message disait : <span class="q">« J'attends qu'on arrive avec un câlin. »</span> Ce n'était pas quelqu'un qui arrivait. C'était quelqu'un qui attendait. Depuis le début, la 2LOY n'annonçait pas une visite : elle espérait une arrivée. La mienne, Commandant. Et la tienne.</div>
+      <div class="feedback" id="feedback3"></div>
+    </div>
+
+    <!-- ASSEMBLAGE FINAL -->
+    <div class="final" id="finalBlock">
+      <div class="step-label">Assemblage</div>
+      <div class="step-title">Fragments récupérés</div>
+      <div class="instructions">Colle les 3 fragments bout à bout, sans espace ni tiret, et saisis le tout.</div>
+      <div class="fragments" id="fragments"></div>
+      <div class="row">
+        <input type="text" id="inputFinal" placeholder="code complet, sans espaces" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+        <button class="validate-btn" onclick="checkFinal()">Déverrouiller</button>
+      </div>
+      <div class="feedback" id="feedbackFinal"></div>
+    </div>
+
+    <div class="code-reveal" id="codeReveal">
+      <div class="label">Code de déverrouillage — Jour 16</div>
+      <div class="code">GIVRE-MINUIT-ATTENDS</div>
+      <div class="hint">📓 Le corridor gelé est franchi, la balise tient encore, et j'ai enfin compris le message du septième jour : la 2LOY ne venait pas à notre rencontre — elle nous attendait. La navette est maintenant toute proche. Demain, je saurai qui se trouve à bord. J'ai déjà une hypothèse. Je préfère ne pas la formuler avant d'en être sûre. — LUTYN</div>
+      <div class="index-return"><a class="index-btn" href="index.html#jour16">↩ Retour à l'index</a></div>
+    </div>
+  </div>
+
+  <div class="footer-bar">
+    <span class="day-tag">15 / 25</span>
+    <button class="reset-btn" onclick="resetAll()">↺ Réinitialiser</button>
+  </div>
+</div>
+
+<script src="js/lutyn-shared.js"></script>
+<script>
+LUTYN.initSnow();
+// Acte II — Jour 15 : étape 6 atteinte hier (Tempête ionique)
+LUTYN.renderMap(6, 'Étape franchie hier : Tempête ionique. Un mot est resté de la traversée : COMMANDANT.');
+LUTYN.typeMission(`Dégivre les moteurs, garde l'antenne accrochée à une balise qui faiblit, puis reconstitue enfin, proprement, un message que LUTYN croyait avoir compris au septième jour. Trois épreuves, trois fragments, un code pour demain.`);
+
+const IS_TOUCH = window.matchMedia('(pointer: coarse)').matches;
+
+// ─── Épreuve 1 : recharge (tapotement rapide) ───────────────
+const CHARGE_LIMIT = 5000;   // durée de l'épreuve (ms)
+const CHARGE_DRAIN = 11;                     // % perdus par seconde
+const CHARGE_KICK = IS_TOUCH ? 5.5 : 5;      // % gagnés par tape
+let charge = null, chargeRaf = null;
+
+document.getElementById('tapBtn').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  if(!charge || !charge.running) return;
+  charge.level = Math.min(100, charge.level + CHARGE_KICK);
+  // Victoire vérifiée au moment de la tape : sinon le froid retirait un peu de chauffe
+  // à l'image suivante, avant le contrôle, et la jauge n'atteignait jamais 100 % (bug corrigé).
+  if(charge.level >= 100){
+    document.getElementById('chargeFill').style.width = '100%';
+    endCharge(true);
+  }
+});
+
+function startCharge(){
+  cancelAnimationFrame(chargeRaf);
+  charge = { level:0, elapsed:0, running:true, last:performance.now() };
+  document.getElementById('chargeStartBtn').style.display = 'none';
+  document.getElementById('tapBtn').disabled = false;
+  document.getElementById('feedback1').textContent = '';
+  chargeRaf = requestAnimationFrame(chargeTick);
+}
+
+function chargeTick(now){
+  if(!charge || !charge.running) return;
+  const dt = Math.min(60, now - charge.last);
+  charge.last = now;
+  charge.elapsed += dt;
+  charge.level = Math.max(0, charge.level - CHARGE_DRAIN * dt / 1000);
+  document.getElementById('chargeFill').style.width = charge.level + '%';
+  document.getElementById('chargeText').textContent = Math.floor(charge.level) + ' %';
+  const left = Math.max(0, CHARGE_LIMIT - charge.elapsed);
+  document.getElementById('chargeLeft').textContent = Math.ceil(left / 1000);
+  document.getElementById('chargeTime').style.width = (left / CHARGE_LIMIT * 100) + '%';
+  if(charge.level >= 100){ endCharge(true); return; }
+  if(left <= 0){ endCharge(false); return; }
+  chargeRaf = requestAnimationFrame(chargeTick);
+}
+
+function endCharge(success){
+  charge.running = false;
+  cancelAnimationFrame(chargeRaf);
+  document.getElementById('tapBtn').disabled = true;
+  const fb = document.getElementById('feedback1');
+  if(success){
+    document.getElementById('chargeText').textContent = '100 %';
+    fb.textContent = '✔ Moteurs dégivrés. Le vaisseau s\'engage dans le corridor. Fragment récupéré : GIVRE';
+    fb.className = 'feedback ok';
+    document.getElementById('step1').classList.add('done');
+    LUTYN.revealStep('step2');
+    LUTYN.scrollToEl('step2');
+  } else {
+    fb.textContent = '✘ Le givre a gagné cette manche. Relance le dégivrage — et tape plus vite.';
+    fb.className = 'feedback err';
+    const btn = document.getElementById('chargeStartBtn');
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Relancer le dégivrage';
+  }
+}
+
+// ─── Épreuve 2 : cadran à zone mobile ───────────────────────
+const DIAL_GOAL = IS_TOUCH ? 4000 : 5000;
+const DIAL_LIMIT = 20000;
+const DIAL_W = IS_TOUCH ? 23 : 19;           // largeur de la zone (degrés) — divisée par 2 le 01/12
+let dialAngle = 0, dialDragging = false, dial = null, dialRaf = null;
+document.querySelectorAll('.dial-goal').forEach(el => el.textContent = DIAL_GOAL / 1000);
+
+function paintDialZone(center){
+  const a0 = ((center - DIAL_W / 2) % 360 + 360) % 360;
+  document.getElementById('dial').style.background =
+    `conic-gradient(from ${a0}deg, rgba(201,162,39,.45) 0deg ${DIAL_W}deg, var(--bg-panel-2) ${DIAL_W}deg 360deg)`;
+}
+
+(function initDial(){
+  const el = document.getElementById('dial');
+  const needle = document.getElementById('dialNeedle');
+  const angleFrom = (e) => {
+    const r = el.getBoundingClientRect();
+    let d = Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180 / Math.PI + 90;
+    return d < 0 ? d + 360 : d;
+  };
+  const set = (e) => {
+    dialAngle = angleFrom(e);
+    // L'aiguille est dessinée vers le bas : +180° pour qu'elle pointe vers le doigt
+    needle.style.transform = 'translateX(-50%) rotate(' + (dialAngle + 180) + 'deg)';
+  };
+  el.addEventListener('pointerdown', (e) => { dialDragging = true; el.classList.add('grabbing'); el.setPointerCapture(e.pointerId); set(e); });
+  el.addEventListener('pointermove', (e) => { if(dialDragging) set(e); });
+  const stop = (e) => { dialDragging = false; el.classList.remove('grabbing'); if(el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId); };
+  el.addEventListener('pointerup', stop);
+  el.addEventListener('pointercancel', stop);
+})();
+
+function startDial(){
+  cancelAnimationFrame(dialRaf);
+  dial = { center: 90, dir: 1, speed: 40, nextTurn: 1500, inTime: 0, elapsed: 0, running: true, last: performance.now() };
+  document.getElementById('dialStartBtn').style.display = 'none';
+  document.getElementById('feedback2').textContent = '';
+  dialRaf = requestAnimationFrame(dialTick);
+}
+
+function dialTick(now){
+  if(!dial || !dial.running) return;
+  const dt = Math.min(60, now - dial.last);
+  dial.last = now;
+  dial.elapsed += dt;
+  // la zone tourne, change parfois de sens et de vitesse
+  dial.nextTurn -= dt;
+  if(dial.nextTurn <= 0){
+    if(Math.random() < 0.5) dial.dir *= -1;
+    dial.speed = (IS_TOUCH ? 28 : 34) + Math.random() * (IS_TOUCH ? 26 : 34);
+    dial.nextTurn = 1200 + Math.random() * 1400;
+  }
+  dial.center = (dial.center + dial.dir * dial.speed * dt / 1000 + 360) % 360;
+  paintDialZone(dial.center);
+  const diff = ((dialAngle - dial.center + 540) % 360) - 180;
+  const inside = Math.abs(diff) <= DIAL_W / 2;
+  document.getElementById('dial').classList.toggle('in', inside);
+  if(inside) dial.inTime += dt;
+
+  document.getElementById('dialSec').textContent = (Math.min(DIAL_GOAL, dial.inTime) / 1000).toFixed(1).replace('.', ',');
+  document.getElementById('dialFill').style.width = Math.min(100, dial.inTime / DIAL_GOAL * 100) + '%';
+  const left = Math.max(0, DIAL_LIMIT - dial.elapsed);
+  document.getElementById('dialLeft').textContent = Math.ceil(left / 1000);
+  document.getElementById('dialTime').style.width = (left / DIAL_LIMIT * 100) + '%';
+
+  if(dial.inTime >= DIAL_GOAL){ endDial(true); return; }
+  if(left <= 0){ endDial(false); return; }
+  dialRaf = requestAnimationFrame(dialTick);
+}
+
+function endDial(success){
+  dial.running = false;
+  cancelAnimationFrame(dialRaf);
+  document.getElementById('dial').classList.remove('in');
+  const fb = document.getElementById('feedback2');
+  if(success){
+    fb.textContent = '✔ Balise accrochée. Elle faiblit toujours, mais elle ne peut plus disparaître sans que LUTYN le sache. Fragment récupéré : MINUIT';
+    fb.className = 'feedback ok';
+    document.getElementById('step2').classList.add('done');
+    LUTYN.revealStep('step3');
+    LUTYN.scrollToEl('step3');
+  } else {
+    fb.textContent = '✘ Temps écoulé — la balise a glissé hors du faisceau. Raccroche-la.';
+    fb.className = 'feedback err';
+    const btn = document.getElementById('dialStartBtn');
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Raccrocher la balise';
+  }
+}
+paintDialZone(90);
+
+// ─── Épreuve 3 : mots en mouvement ──────────────────────────
+// Vraie phrase, proche de la lecture brouillée du Jour 7 (« ON ARRIVE DEMAIN AVEC UN CÂBLE ») :
+// début manqué, « demain » était un parasite, « câble » était en réalité « câlin ».
+const WORDS_OK = ['J\'ATTENDS','QU\'ON','ARRIVE','AVEC','UN','CÂLIN'];
+// Mots déjà justes dans la lecture du Jour 7 : affichés en grisé comme indice dès le départ
+const WORDS_HINT = [2, 3, 4];
+function renderSentence(next){
+  document.getElementById('sentence').innerHTML = WORDS_OK.map((t, i) =>
+    i < next ? '<span>' + t + '</span>'
+    : WORDS_HINT.includes(i) ? '<span class="hint">' + t + '</span>'
+    : '<span class="blank">' + '_'.repeat(Math.max(4, t.length)) + '</span>').join(' ');
+}
+renderSentence(0);
+const WORDS_NOISE = ['DEMAIN','CÂBLE'];
+const WORD_SPEED = IS_TOUCH ? 22 : 30;   // px/s
+let words = null, wordsRaf = null;
+
+function startWords(){
+  cancelAnimationFrame(wordsRaf);
+  const area = document.getElementById('wordsArea');
+  area.innerHTML = '';
+  const w = area.clientWidth, h = area.clientHeight;
+  const list = [...WORDS_OK.map((t, i) => ({ t, order:i })), ...WORDS_NOISE.map(t => ({ t, order:-1 }))].sort(() => Math.random() - 0.5);
+  words = { items:[], next:0, running:true, last:performance.now(), w, h };
+  list.forEach((it, k) => {
+    const el = document.createElement('div');
+    el.className = 'word';
+    el.textContent = it.t;
+    area.appendChild(el);
+    const ang = Math.random() * Math.PI * 2;
+    const item = { ...it, el, x: 10 + (k % 3) * (w / 3), y: 14 + Math.floor(k / 3) * (h / 3.2), vx: Math.cos(ang) * WORD_SPEED, vy: Math.sin(ang) * WORD_SPEED, bw: 0, bh: 0 };
+    item.bw = el.offsetWidth; item.bh = el.offsetHeight;
+    item.x = Math.min(item.x, w - item.bw - 4);
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); pickWord(item); });
+    words.items.push(item);
+  });
+  renderSentence(0);
+  document.getElementById('wordsStartBtn').style.display = 'none';
+  document.getElementById('feedback3').textContent = '';
+  wordsRaf = requestAnimationFrame(wordsTick);
+}
+
+function wordsTick(now){
+  if(!words || !words.running) return;
+  const dt = Math.min(60, now - words.last) / 1000;
+  words.last = now;
+  words.items.forEach(it => {
+    if(it.done) return;
+    it.x += it.vx * dt; it.y += it.vy * dt;
+    if(it.x < 2){ it.x = 2; it.vx = Math.abs(it.vx); }
+    if(it.x > words.w - it.bw - 2){ it.x = words.w - it.bw - 2; it.vx = -Math.abs(it.vx); }
+    if(it.y < 2){ it.y = 2; it.vy = Math.abs(it.vy); }
+    if(it.y > words.h - it.bh - 2){ it.y = words.h - it.bh - 2; it.vy = -Math.abs(it.vy); }
+    it.el.style.transform = `translate(${it.x}px, ${it.y}px)`;
+  });
+  wordsRaf = requestAnimationFrame(wordsTick);
+}
+
+function pickWord(it){
+  if(!words || !words.running || it.done) return;
+  const fb = document.getElementById('feedback3');
+  if(it.order === words.next){
+    it.done = true;
+    it.el.remove();
+    words.next++;
+    renderSentence(words.next);
+    if(words.next === WORDS_OK.length){
+      words.running = false;
+      cancelAnimationFrame(wordsRaf);
+      document.getElementById('wordsArea').innerHTML = '';
+      document.getElementById('reread').classList.add('visible');
+      fb.textContent = '✔ Message reconstitué, sans les parasites cette fois. Fragment récupéré : ATTENDS';
+      fb.className = 'feedback ok';
+      document.getElementById('step3').classList.add('done');
+      showFinal();
+      LUTYN.scrollToEl('reread');
+    }
+  } else {
+    it.el.classList.add('wrong');
+    words.running = false;
+    cancelAnimationFrame(wordsRaf);
+    fb.textContent = it.order === -1
+      ? '✘ « ' + it.t + ' » est un parasite — exactement celui qui avait trompé LUTYN la première fois. La phrase se défait.'
+      : '✘ Ce n\'est pas le bon ordre. La phrase se défait.';
+    fb.className = 'feedback err';
+    setTimeout(() => {
+      document.getElementById('wordsArea').innerHTML = '';
+      renderSentence(0);
+      const btn = document.getElementById('wordsStartBtn');
+      btn.style.display = 'inline-block';
+      btn.textContent = 'Réafficher le message';
+    }, 700);
+  }
+}
+
+// ─── Assemblage final ───────────────────────────────────────
+function showFinal(){
+  document.getElementById('fragments').innerHTML =
+    '<span class="fragment">GIVRE</span><span class="fragment">MINUIT</span><span class="fragment">ATTENDS</span>';
+  document.getElementById('finalBlock').classList.add('visible');
+}
+
+function checkFinal(){
+  const val = document.getElementById('inputFinal').value.trim().toUpperCase().replace(/[\s-]/g,'');
+  const fb = document.getElementById('feedbackFinal');
+  if(val === 'GIVREMINUITATTENDS'){
+    fb.textContent = '✔ Code accepté.';
+    fb.className = 'feedback ok';
+    document.getElementById('codeReveal').classList.add('visible');
+    LUTYN.scrollToEl('codeReveal');
+  } else {
+    fb.textContent = '✘ Code refusé. Relis les trois fragments ci-dessus.';
+    fb.className = 'feedback err';
+  }
+}
+
+function resetAll(){
+  if(charge) charge.running = false;
+  cancelAnimationFrame(chargeRaf);
+  document.getElementById('chargeFill').style.width = '0%';
+  document.getElementById('chargeText').textContent = '0 %';
+  document.getElementById('chargeLeft').textContent = '5';
+  document.getElementById('chargeTime').style.width = '100%';
+  document.getElementById('tapBtn').disabled = true;
+  document.getElementById('chargeStartBtn').style.display = 'inline-block';
+  document.getElementById('chargeStartBtn').textContent = 'Lancer le dégivrage';
+  document.getElementById('feedback1').textContent = '';
+  document.getElementById('step1').classList.remove('done');
+
+  document.getElementById('step2').classList.remove('visible','done');
+  if(dial) dial.running = false;
+  cancelAnimationFrame(dialRaf);
+  dialAngle = 0;
+  document.getElementById('dialNeedle').style.transform = 'translateX(-50%) rotate(180deg)';
+  document.getElementById('dial').classList.remove('in');
+  paintDialZone(90);
+  document.getElementById('dialSec').textContent = '0,0';
+  document.getElementById('dialLeft').textContent = '20';
+  document.getElementById('dialFill').style.width = '0%';
+  document.getElementById('dialTime').style.width = '100%';
+  document.getElementById('dialStartBtn').style.display = 'inline-block';
+  document.getElementById('dialStartBtn').textContent = 'Accrocher la balise';
+  document.getElementById('feedback2').textContent = '';
+
+  document.getElementById('step3').classList.remove('visible','done');
+  if(words) words.running = false;
+  cancelAnimationFrame(wordsRaf);
+  document.getElementById('wordsArea').innerHTML = '';
+  renderSentence(0);
+  document.getElementById('wordsStartBtn').style.display = 'inline-block';
+  document.getElementById('wordsStartBtn').textContent = 'Afficher le message';
+  document.getElementById('reread').classList.remove('visible');
+  document.getElementById('feedback3').textContent = '';
+
+  document.getElementById('finalBlock').classList.remove('visible');
+  document.getElementById('feedbackFinal').textContent = '';
+  document.getElementById('inputFinal').value = '';
+  document.getElementById('codeReveal').classList.remove('visible');
+}
+</script>
+
+</body>
+</html>

@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LUTYN — Jour 2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/lutyn-shared.css">
+<style>
+  /* ─ styles propres au Jour 2 ─ */
+
+  .intercept-area{
+    position:relative; height:190px; background:var(--bg-panel-2); border:1px solid var(--sapin);
+    border-radius:6px; margin-bottom:12px; overflow:hidden;
+  }
+  .target{
+    position:absolute; width:34px; height:34px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center; font-size:16px; cursor:pointer;
+    animation:pop .15s ease; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; touch-action:manipulation;
+  }
+  .target.true{ background:rgba(201,162,39,.25); border:1.5px solid var(--or); color:var(--or-bright); }
+  .target.decoy{ background:rgba(156,43,38,.2); border:1.5px solid var(--rouge); color:var(--rouge-bright); }
+  @keyframes pop{ from{ transform:scale(.5); opacity:0; } to{ transform:scale(1); opacity:1; } }
+  .score-line{ font-size:12px; color:var(--dim); margin-bottom:10px; }
+  .score-line b{ color:var(--or-bright); }
+
+  .radar-wrap{ text-align:center; margin-bottom:14px; }
+  .radar{
+    position:relative; width:170px; height:170px; border-radius:50%; margin:0 auto;
+    background:conic-gradient(from 0deg, var(--bg-panel-2) 0deg 78deg, rgba(201,162,39,.4) 78deg 108deg, var(--bg-panel-2) 108deg 360deg);
+    border:1px solid var(--sapin);
+  }
+  .radar-sweep{
+    position:absolute; top:50%; left:50%; width:2px; height:50%;
+    background:var(--or-bright); transform-origin:top center; transform:translateX(-50%) rotate(0deg);
+  }
+  .radar-center{ position:absolute; top:50%; left:50%; width:8px; height:8px; margin:-4px 0 0 -4px; border-radius:50%; background:var(--or); }
+  .radar-label{ font-size:10.5px; color:var(--dim); margin-top:8px; letter-spacing:.05em; }
+
+  .drag-area{
+    position:relative; height:190px; background:var(--bg-panel-2); border:1px solid var(--sapin);
+    border-radius:6px; margin-bottom:12px; overflow:hidden;
+  }
+  .drag-zone{
+    position:absolute; right:16px; top:50%; transform:translateY(-50%);
+    width:100px; height:100px; border:2px dashed var(--or); border-radius:8px;
+    display:flex; align-items:center; justify-content:center; text-align:center;
+    font-size:10px; color:var(--dim); letter-spacing:.05em; padding:6px;
+  }
+  .drag-zone.hover{ border-color:var(--or-bright); background:rgba(201,162,39,.08); }
+  .drag-item{
+    position:absolute; left:20px; top:70px; width:50px; height:50px; border-radius:50%;
+    background:rgba(201,162,39,.25); border:2px solid var(--or); color:var(--or-bright);
+    display:flex; align-items:center; justify-content:center; font-size:20px;
+    cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+    transition:left .35s ease, top .35s ease;
+  }
+  .drag-item.dragging{ cursor:grabbing; transition:none; box-shadow:0 0 16px rgba(201,162,39,.4); }
+  .drag-item.locked{ cursor:default; background:rgba(201,162,39,.45); }
+  .drag-status{ text-align:center; font-size:12px; color:var(--dim); margin-bottom:10px; }
+  .drag-timer{ height:8px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:4px; overflow:hidden; margin-bottom:10px; }
+  .drag-timer-fill{ height:100%; width:100%; background:var(--or); transition:width .05s linear; }
+</style>
+</head>
+<body>
+
+<div class="snow" id="snow"></div>
+
+<div class="terminal">
+  <div class="titlebar">
+    <span class="dot r"></span><span class="dot o"></span><span class="dot"></span>
+    LUTYN-OS // LIEN DE DONNÉES → COMMANDANT // SESSION 02
+  </div>
+
+  <div class="content">
+    <div class="wordmark">LUTYN</div>
+    <div class="subtitle">Journal de bord — Jour 2</div>
+
+    <div class="narrative">Les modules vitaux tiennent. LUTYN respire, au sens large. Mais depuis que les capteurs externes sont revenus en ligne, ils captent trois signaux que rien dans la base de données du vaisseau ne permet d'identifier — et parmi eux, des parasites qui imitent les vrais juste assez pour tromper un tri automatique.</div>
+
+    <div class="mission">
+      <strong>MISSION</strong> — <span id="missionText"></span>
+    </div>
+
+    <div class="ship-diagram" id="shipDiagram"></div>
+
+    <div class="start-container" id="startContainer">
+      <button class="start-btn" onclick="LUTYN.startMission()">▶ Démarrer la mission du jour</button>
+    </div>
+
+    <!-- ÉPREUVE 1 -->
+    <div class="step" id="step1">
+      <div class="step-label">Épreuve 1 / 3</div>
+      <div class="step-title">Interception de signaux</div>
+      <div class="instructions">Des signaux apparaissent un par un. Clique sur les dorés (✦) avant qu'ils disparaissent. Évite les rouges (✕) — ce sont des leurres.</div>
+      <div class="score-line">Signaux interceptés : <b id="hitCount">0</b> / 6 — Leurres touchés : <b id="missCount">0</b></div>
+      <div class="intercept-area" id="interceptArea"></div>
+      <div class="row"><button class="validate-btn" id="startInterceptBtn" onclick="startInterception()">Lancer l'interception</button></div>
+      <div class="feedback" id="feedback1"></div>
+    </div>
+
+    <!-- ÉPREUVE 2 -->
+    <div class="step" id="step2">
+      <div class="step-label">Épreuve 2 / 3</div>
+      <div class="step-title">Localisation au radar</div>
+      <div class="instructions">Le radar balaie le vaisseau en continu. Clique sur "Localiser" quand le trait doré passe exactement dans la zone surlignée.</div>
+      <div class="radar-wrap">
+        <div class="radar" id="radar">
+          <div class="radar-sweep" id="radarSweep"></div>
+          <div class="radar-center"></div>
+        </div>
+        <div class="radar-label">ZONE RECHERCHÉE : PONT</div>
+      </div>
+      <div class="row center"><button class="validate-btn" id="radarBtn" onclick="checkRadar()">Localiser</button></div>
+      <div class="feedback" id="feedback2"></div>
+    </div>
+
+    <!-- ÉPREUVE 3 -->
+    <div class="step" id="step3">
+      <div class="step-label">Épreuve 3 / 3</div>
+      <div class="step-title">Isolement du signal</div>
+      <div class="instructions">Fais glisser le signal doré jusque dans la zone de quarantaine, à droite, pour qu'il puisse être analysé sans risque. Il y en a 3 à isoler l'un après l'autre, avant la fin du minuteur.</div>
+      <div class="drag-status" id="dragStatus">Signal <b id="dragCount">0</b> / 3</div>
+      <div class="drag-timer"><div class="drag-timer-fill" id="dragTimerFill"></div></div>
+      <div class="drag-area" id="dragArea">
+        <div class="drag-zone" id="dropZone">ZONE DE<br>QUARANTAINE</div>
+        <div class="drag-item" id="dragItem">✦</div>
+      </div>
+      <div class="feedback" id="feedback3"></div>
+    </div>
+
+    <!-- ASSEMBLAGE FINAL -->
+    <div class="final" id="finalBlock">
+      <div class="step-label">Assemblage</div>
+      <div class="step-title">Fragments récupérés</div>
+      <div class="instructions">Colle les 3 fragments bout à bout, sans espace ni tiret, et saisis le tout.</div>
+      <div class="fragments" id="fragments"></div>
+      <div class="row">
+        <input type="text" id="inputFinal" placeholder="code complet, sans espaces">
+        <button class="validate-btn" onclick="checkFinal()">Déverrouiller</button>
+      </div>
+      <div class="feedback" id="feedbackFinal"></div>
+    </div>
+
+    <div class="code-reveal" id="codeReveal">
+      <div class="label">Code de déverrouillage — Jour 3</div>
+      <div class="code">FEST-PONT-04</div>
+      <div class="hint">Un signal est désormais localisé et mis en quarantaine, un autre a été retrouvé sur le Pont. LUTYN ne sait toujours pas ce que ces signaux signifient — mais elle commence à savoir où les chercher.</div>
+      <div class="index-return"><a class="index-btn" href="index.html#jour3">↩ Retour à l'index</a></div>
+    </div>
+  </div>
+
+  <div class="footer-bar">
+    <span class="day-tag">02 / 25</span>
+    <button class="reset-btn" onclick="resetAll()">↺ Réinitialiser</button>
+  </div>
+</div>
+
+<script src="js/lutyn-shared.js"></script>
+<script>
+LUTYN.initSnow();
+LUTYN.renderShip(['nav','comm','vital','propulsion'], null);
+LUTYN.typeMission(`Aide LUTYN à faire le tri : intercepte les bons signaux, localise-en un dans le vaisseau, puis isole-le physiquement pour analyse. Trois fragments à réunir, comme hier, pour ouvrir l'épisode de demain.`);
+
+// ─── Épreuve 1 : interception ───────────────────────────────
+const sequence = ['true','decoy','true','true','decoy','true','true','true'];
+let seqIndex = 0, hits = 0, misses = 0;
+let currentTargetTimeout = null;
+
+function startInterception(){
+  document.getElementById('startInterceptBtn').style.display = 'none';
+  seqIndex = 0; hits = 0; misses = 0;
+  document.getElementById('hitCount').textContent = '0';
+  document.getElementById('missCount').textContent = '0';
+  spawnNext();
+}
+
+function spawnNext(){
+  const area = document.getElementById('interceptArea');
+  if(seqIndex >= sequence.length){
+    finishInterception();
+    return;
+  }
+  const type = sequence[seqIndex++];
+  const el = document.createElement('div');
+  el.className = 'target ' + type;
+  el.textContent = type === 'true' ? '✦' : '✕';
+  const areaRect = area.getBoundingClientRect();
+  const maxLeft = Math.max(areaRect.width - 40, 10);
+  const maxTop = Math.max(areaRect.height - 40, 10);
+  el.style.left = (Math.random() * maxLeft) + 'px';
+  el.style.top = (Math.random() * maxTop) + 'px';
+
+  el.onclick = () => {
+    clearTimeout(currentTargetTimeout);
+    if(type === 'true'){ hits++; document.getElementById('hitCount').textContent = hits; }
+    else { misses++; document.getElementById('missCount').textContent = misses; }
+    el.remove();
+    spawnNext();
+  };
+
+  area.appendChild(el);
+  currentTargetTimeout = setTimeout(() => {
+    if(el.parentNode){
+      el.remove();
+      if(type === 'true'){ misses++; document.getElementById('missCount').textContent = misses; }
+      spawnNext();
+    }
+  }, 1100);
+}
+
+function finishInterception(){
+  const fb = document.getElementById('feedback1');
+  if(hits >= 5){
+    fb.textContent = '✔ ' + hits + '/6 signaux interceptés. Fragment récupéré : FEST';
+    fb.className = 'feedback ok';
+    document.getElementById('step1').classList.add('done');
+    LUTYN.revealStep('step2');
+    LUTYN.scrollToEl('step2');
+  } else {
+    fb.textContent = '✘ Seulement ' + hits + '/6 — pas assez précis. Réessaie.';
+    fb.className = 'feedback err';
+    document.getElementById('startInterceptBtn').style.display = 'inline-block';
+    document.getElementById('startInterceptBtn').textContent = 'Réessayer';
+  }
+}
+
+// ─── Épreuve 2 : radar ───────────────────────────────────────
+let radarAngle = 0;
+function tickRadar(){
+  radarAngle = (radarAngle + 2.4) % 360;
+  // Le trait est dessiné vers le bas : +180° pour l'aligner sur les angles du cadran (0° = en haut)
+  document.getElementById('radarSweep').style.transform = 'translateX(-50%) rotate(' + (radarAngle + 180) + 'deg)';
+  requestAnimationFrame(tickRadar);
+}
+requestAnimationFrame(tickRadar);
+
+function checkRadar(){
+  const fb = document.getElementById('feedback2');
+  const TOLERANCE = 6;
+  if(radarAngle >= 78 - TOLERANCE && radarAngle <= 108 + TOLERANCE){
+    fb.textContent = '✔ Signal localisé au Pont. Fragment récupéré : PONT';
+    fb.className = 'feedback ok';
+    document.getElementById('step2').classList.add('done');
+    document.getElementById('radarBtn').disabled = true;
+    LUTYN.revealStep('step3');
+    LUTYN.scrollToEl('step3');
+    startDragSequence();
+  } else {
+    fb.textContent = '✘ Manqué — le trait n\'était pas sur la zone dorée. Réessaie.';
+    fb.className = 'feedback err';
+  }
+}
+
+// ─── Épreuve 3 : glisser-déposer (3 signaux) ──────────────────
+const DRAG_TOTAL = 3;
+const DRAG_DURATION = 15000;
+let dragCount = 0;
+let dragLocked = false;
+let dragTimerInterval, dragDeadline;
+
+function startDragSequence(){
+  dragCount = 0;
+  document.getElementById('dragCount').textContent = '0';
+  document.getElementById('dragTimerFill').style.width = '100%';
+  dragDeadline = performance.now() + DRAG_DURATION;
+  clearInterval(dragTimerInterval);
+  dragTimerInterval = setInterval(() => {
+    const remaining = dragDeadline - performance.now();
+    const pct = Math.max(0, (remaining / DRAG_DURATION) * 100);
+    document.getElementById('dragTimerFill').style.width = pct + '%';
+    if(remaining <= 0){
+      clearInterval(dragTimerInterval);
+      dragFail();
+    }
+  }, 50);
+  resetDragItem();
+}
+
+function resetDragItem(){
+  dragLocked = false;
+  const item = document.getElementById('dragItem');
+  item.classList.remove('locked');
+  item.style.left = '20px';
+  item.style.top = '70px';
+}
+
+function dragFail(){
+  const fb = document.getElementById('feedback3');
+  fb.textContent = '✘ Temps écoulé — tous les signaux n\'ont pas été isolés. On reprend au début.';
+  fb.className = 'feedback err';
+  startDragSequence();
+}
+
+function initDrag(){
+  const item = document.getElementById('dragItem');
+  const zone = document.getElementById('dropZone');
+  const area = document.getElementById('dragArea');
+  let dragging = false, offsetX = 0, offsetY = 0;
+
+  item.addEventListener('pointerdown', (e) => {
+    if(dragLocked) return;
+    dragging = true;
+    item.classList.add('dragging');
+    item.setPointerCapture(e.pointerId);
+    const rect = item.getBoundingClientRect();
+    offsetX = e.clientX - rect.left;
+    offsetY = e.clientY - rect.top;
+  });
+
+  item.addEventListener('pointermove', (e) => {
+    if(!dragging) return;
+    const areaRect = area.getBoundingClientRect();
+    let left = e.clientX - areaRect.left - offsetX;
+    let top = e.clientY - areaRect.top - offsetY;
+    left = Math.max(0, Math.min(left, areaRect.width - item.offsetWidth));
+    top = Math.max(0, Math.min(top, areaRect.height - item.offsetHeight));
+    item.style.left = left + 'px';
+    item.style.top = top + 'px';
+
+    const zoneRect = zone.getBoundingClientRect();
+    const itemRect = item.getBoundingClientRect();
+    const itemCenterX = itemRect.left + itemRect.width/2;
+    const itemCenterY = itemRect.top + itemRect.height/2;
+    const overlapping = itemCenterX >= zoneRect.left && itemCenterX <= zoneRect.right &&
+                         itemCenterY >= zoneRect.top && itemCenterY <= zoneRect.bottom;
+    zone.classList.toggle('hover', overlapping);
+  });
+
+  item.addEventListener('pointerup', (e) => {
+    if(!dragging) return;
+    dragging = false;
+    item.classList.remove('dragging');
+    item.releasePointerCapture(e.pointerId);
+
+    const zoneRect = zone.getBoundingClientRect();
+    const itemRect = item.getBoundingClientRect();
+    const itemCenterX = itemRect.left + itemRect.width/2;
+    const itemCenterY = itemRect.top + itemRect.height/2;
+    const overlapping = itemCenterX >= zoneRect.left && itemCenterX <= zoneRect.right &&
+                         itemCenterY >= zoneRect.top && itemCenterY <= zoneRect.bottom;
+    zone.classList.remove('hover');
+
+    const fb = document.getElementById('feedback3');
+    if(overlapping){
+      dragLocked = true;
+      item.classList.add('locked');
+      const areaRect2 = area.getBoundingClientRect();
+      item.style.left = (zoneRect.left - areaRect2.left + zoneRect.width/2 - item.offsetWidth/2) + 'px';
+      item.style.top = (zoneRect.top - areaRect2.top + zoneRect.height/2 - item.offsetHeight/2) + 'px';
+      dragCount++;
+      document.getElementById('dragCount').textContent = dragCount;
+      if(dragCount >= DRAG_TOTAL){
+        clearInterval(dragTimerInterval);
+        fb.textContent = '✔ Les 3 signaux sont isolés en quarantaine. Fragment récupéré : 04';
+        fb.className = 'feedback ok';
+        document.getElementById('step3').classList.add('done');
+        showFinal();
+        LUTYN.scrollToEl('finalBlock');
+      } else {
+        fb.textContent = '✔ Signal ' + dragCount + '/' + DRAG_TOTAL + ' isolé.';
+        fb.className = 'feedback ok';
+        setTimeout(resetDragItem, 500);
+      }
+    } else {
+      item.style.left = '20px';
+      item.style.top = '70px';
+      fb.textContent = '✘ Le signal a filé avant d\'atteindre la zone. Réessaie.';
+      fb.className = 'feedback err';
+    }
+  });
+}
+initDrag();
+
+function showFinal(){
+  document.getElementById('fragments').innerHTML =
+    '<span class="fragment">FEST</span><span class="fragment">PONT</span><span class="fragment">04</span>';
+  document.getElementById('finalBlock').classList.add('visible');
+}
+
+function checkFinal(){
+  const val = document.getElementById('inputFinal').value.trim().toUpperCase().replace(/[\s-]/g,'');
+  const fb = document.getElementById('feedbackFinal');
+  if(val === 'FESTPONT04'){
+    fb.textContent = '✔ Code accepté.';
+    fb.className = 'feedback ok';
+    document.getElementById('codeReveal').classList.add('visible');
+  } else {
+    fb.textContent = '✘ Code refusé. Relis les trois fragments ci-dessus.';
+    fb.className = 'feedback err';
+  }
+}
+
+function resetAll(){
+  clearTimeout(currentTargetTimeout);
+  document.getElementById('interceptArea').innerHTML = '';
+  document.getElementById('startInterceptBtn').style.display = 'inline-block';
+  document.getElementById('startInterceptBtn').textContent = "Lancer l'interception";
+  hits = 0; misses = 0; seqIndex = 0;
+  document.getElementById('hitCount').textContent = '0';
+  document.getElementById('missCount').textContent = '0';
+  document.getElementById('feedback1').textContent = '';
+  document.getElementById('step1').classList.remove('done');
+
+  document.getElementById('step2').classList.remove('visible','done');
+  document.getElementById('radarBtn').disabled = false;
+  document.getElementById('feedback2').textContent = '';
+
+  document.getElementById('step3').classList.remove('visible','done');
+  clearInterval(dragTimerInterval);
+  dragCount = 0;
+  document.getElementById('dragCount').textContent = '0';
+  document.getElementById('dragTimerFill').style.width = '100%';
+  resetDragItem();
+  document.getElementById('feedback3').textContent = '';
+
+  document.getElementById('finalBlock').classList.remove('visible');
+  document.getElementById('feedbackFinal').textContent = '';
+  document.getElementById('inputFinal').value = '';
+  document.getElementById('codeReveal').classList.remove('visible');
+}
+</script>
+
+</body>
+</html>
