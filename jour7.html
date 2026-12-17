@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LUTYN — Jour 7</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/lutyn-shared.css">
+<style>
+  /* ─ styles propres au Jour 7 ─ */
+
+  /* cadran d'antenne */
+  .dial-wrap{ text-align:center; margin-bottom:14px; }
+  .dial{
+    position:relative; width:170px; height:170px; border-radius:50%; margin:0 auto;
+    background:conic-gradient(from 0deg, var(--bg-panel-2) 0deg 100deg, rgba(201,162,39,.4) 100deg 130deg, var(--bg-panel-2) 130deg 360deg);
+    border:1px solid var(--sapin); touch-action:none; cursor:grab; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+  }
+  .dial.grabbing{ cursor:grabbing; }
+  .dial-needle{
+    position:absolute; top:50%; left:50%; width:3px; height:50%;
+    background:var(--or-bright); transform-origin:top center; transform:translateX(-50%) rotate(180deg);
+    pointer-events:none;
+  }
+  .dial-center{ position:absolute; top:50%; left:50%; width:10px; height:10px; margin:-5px 0 0 -5px; border-radius:50%; background:var(--or); pointer-events:none; }
+  .dial-label{ font-size:10.5px; color:var(--dim); margin-top:8px; letter-spacing:.05em; }
+
+  /* interception de mots */
+  .word-area{
+    position:relative; height:230px; background:var(--bg-panel-2); border:1px solid var(--sapin);
+    border-radius:6px; margin-bottom:12px; overflow:hidden;
+  }
+  .word-target{
+    position:absolute; padding:6px 12px; border-radius:6px; font-size:13px;
+    background:rgba(201,162,39,.2); border:1.5px solid var(--or); color:var(--or-bright);
+    cursor:pointer; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; touch-action:manipulation;
+  }
+  .word-target.wrong-order{ border-color:var(--rouge-bright); }
+  .word-status{ text-align:center; font-size:12px; color:var(--dim); margin-bottom:10px; }
+
+  /* réflexes */
+  .reflex-btn{
+    width:100%; padding:34px 10px; border-radius:6px; text-align:center;
+    font-family:var(--font-mono); font-weight:700; font-size:15px; letter-spacing:.08em;
+    cursor:pointer; border:1px solid var(--sapin); background:var(--bg-panel-2); color:var(--dim); transition:.15s;
+    touch-action:manipulation;
+  }
+  .reflex-btn.waiting{ background:rgba(156,43,38,.15); border-color:var(--rouge); color:var(--rouge-bright); }
+  .reflex-btn.go{ background:rgba(201,162,39,.2); border-color:var(--or); color:var(--or-bright); }
+  .reflex-btn.idle:hover{ border-color:var(--or); }
+</style>
+</head>
+<body>
+
+<div class="snow" id="snow"></div>
+
+<div class="terminal">
+  <div class="titlebar">
+    <span class="dot r"></span><span class="dot o"></span><span class="dot"></span>
+    LUTYN-OS // LIEN DE DONNÉES → COMMANDANT // SESSION 07
+  </div>
+
+  <div class="content">
+    <div class="wordmark">LUTYN</div>
+    <div class="subtitle">Journal de bord — Jour 7</div>
+
+    <div class="narrative">L'antenne capte enfin autre chose que du silence : une transmission, faible, parasitée, visiblement humaine cette fois. En arrière-plan du signal, un bruit régulier, presque un grelot. LUTYN n'arrive à en isoler que des fragments, un peu à la fois.</div>
+
+    <div class="mission">
+      <strong>MISSION</strong> — <span id="missionText"></span>
+    </div>
+
+    <div class="ship-diagram" id="shipDiagram"></div>
+
+    <div class="start-container" id="startContainer">
+      <button class="start-btn" onclick="LUTYN.startMission()">▶ Démarrer la mission du jour</button>
+    </div>
+
+    <!-- ÉPREUVE 1 : CADRAN D'ANTENNE -->
+    <div class="step" id="step1">
+      <div class="step-label">Épreuve 1 / 3</div>
+      <div class="step-title">Orientation de l'antenne</div>
+      <div class="instructions">Fais pivoter le cadran jusqu'à ce que l'aiguille pointe dans la zone dorée, pour stabiliser la réception, puis valide.</div>
+      <div class="dial-wrap">
+        <div class="dial" id="dial">
+          <div class="dial-needle" id="dialNeedle"></div>
+          <div class="dial-center"></div>
+        </div>
+        <div class="dial-label">ORIENTATION DE L'ANTENNE LONGUE PORTÉE</div>
+      </div>
+      <div class="row center"><button class="validate-btn" id="dialBtn" onclick="checkDial()">Valider l'orientation</button></div>
+      <div class="feedback" id="feedback1"></div>
+    </div>
+
+    <!-- ÉPREUVE 2 : INTERCEPTION DE MOTS -->
+    <div class="step" id="step2">
+      <div class="step-label">Épreuve 2 / 3</div>
+      <div class="step-title">Reconstitution du message</div>
+      <div class="instructions">Six mots vont apparaître en même temps sur l'écran, mêlés à deux mots parasites à ignorer. Clique les six mots utiles dans l'ordre de lecture naturel (de gauche à droite, de haut en bas) pour reconstituer la phrase — un mauvais clic relance tout.</div>
+      <div class="word-status" id="wordStatus">Clique sur "Afficher" pour faire apparaître les mots.</div>
+      <div class="word-area" id="wordArea"></div>
+      <div class="row center"><button class="validate-btn" id="wordStartBtn" onclick="startWords()">Afficher</button></div>
+      <div class="feedback" id="feedback2"></div>
+    </div>
+
+    <!-- ÉPREUVE 3 : RÉFLEXES -->
+    <div class="step" id="step3">
+      <div class="step-label">Épreuve 3 / 3</div>
+      <div class="step-title">Pic de signal</div>
+      <div class="instructions">Le signal va connaître un bref pic de clarté, une seule fois, sans prévenir. Clique sur "Écouter" : le bouton passera au vert au moment du pic. Clique dessus dès qu'il devient vert.</div>
+      <div class="reflex-btn idle" id="reflexBtn" onclick="reflexAction()">Écouter</div>
+      <div class="feedback" id="feedback3"></div>
+    </div>
+
+    <!-- ASSEMBLAGE FINAL -->
+    <div class="final" id="finalBlock">
+      <div class="step-label">Assemblage</div>
+      <div class="step-title">Fragments récupérés</div>
+      <div class="instructions">Colle les 3 fragments bout à bout, sans espace ni tiret, et saisis le tout.</div>
+      <div class="fragments" id="fragments"></div>
+      <div class="row">
+        <input type="text" id="inputFinal" placeholder="code complet, sans espaces">
+        <button class="validate-btn" onclick="checkFinal()">Déverrouiller</button>
+      </div>
+      <div class="feedback" id="feedbackFinal"></div>
+    </div>
+
+    <div class="code-reveal" id="codeReveal">
+      <div class="label">Code de déverrouillage — Jour 8</div>
+      <div class="code">DEMAIN-CABLE-3</div>
+      <div class="hint">Le message est clair, maintenant : quelqu'un arrive, demain, avant minuit, avec un problème de câble à régler en chemin. LUTYN relit la phrase trois fois. Elle n'a toujours pas de protocole pour "espérer", mais elle commence à comprendre à quoi ça ressemble.</div>
+      <div class="index-return"><a class="index-btn" href="index.html#jour8">↩ Retour à l'index</a></div>
+    </div>
+  </div>
+
+  <div class="footer-bar">
+    <span class="day-tag">07 / 25</span>
+    <button class="reset-btn" onclick="resetAll()">↺ Réinitialiser</button>
+  </div>
+</div>
+
+<script src="js/lutyn-shared.js"></script>
+<script>
+LUTYN.initSnow();
+LUTYN.renderShip(['nav','comm','vital','propulsion','pont','archives','alerte','soute'], 'Vaisseau entièrement en ligne depuis hier — la soute a enfin été remise en ordre.');
+LUTYN.typeMission(`Ce que LUTYN reçoit ressemble à un vrai message humain, mais brouillé et fragmenté. Trois épreuves pour l'isoler, le reconstituer, puis confirmer sa clarté — toujours basées sur ta rapidité et ta précision.`);
+
+// ─── Épreuve 1 : cadran d'antenne ───────────────────────────
+let dialAngle = 0;
+const TARGET_MIN = 100, TARGET_MAX = 130;
+(function initDial(){
+  const dial = document.getElementById('dial');
+  const needle = document.getElementById('dialNeedle');
+  let dragging = false;
+
+  function angleFromEvent(e){
+    const rect = dial.getBoundingClientRect();
+    const cx = rect.left + rect.width/2;
+    const cy = rect.top + rect.height/2;
+    const dx = e.clientX - cx;
+    const dy = e.clientY - cy;
+    let deg = Math.atan2(dy, dx) * 180 / Math.PI + 90;
+    if(deg < 0) deg += 360;
+    return deg;
+  }
+
+  dial.addEventListener('pointerdown', (e) => {
+    dragging = true;
+    dial.classList.add('grabbing');
+    dial.setPointerCapture(e.pointerId);
+  });
+  dial.addEventListener('pointermove', (e) => {
+    if(!dragging) return;
+    dialAngle = angleFromEvent(e);
+    // L'aiguille est dessinée vers le bas : +180° pour qu'elle pointe vers le doigt
+    needle.style.transform = 'translateX(-50%) rotate(' + (dialAngle + 180) + 'deg)';
+  });
+  const stopDrag = (e) => {
+    dragging = false;
+    dial.classList.remove('grabbing');
+    if(dial.hasPointerCapture(e.pointerId)) dial.releasePointerCapture(e.pointerId);
+  };
+  dial.addEventListener('pointerup', stopDrag);
+  dial.addEventListener('pointercancel', stopDrag);
+})();
+
+function checkDial(){
+  const fb = document.getElementById('feedback1');
+  const TOLERANCE = 4;
+  if(dialAngle >= TARGET_MIN - TOLERANCE && dialAngle <= TARGET_MAX + TOLERANCE){
+    fb.textContent = '✔ Réception stabilisée. Fragment récupéré : DEMAIN';
+    fb.className = 'feedback ok';
+    document.getElementById('dialBtn').disabled = true;
+    document.getElementById('step1').classList.add('done');
+    LUTYN.revealStep('step2');
+    LUTYN.scrollToEl('step2');
+  } else {
+    fb.textContent = '✘ Pas encore aligné avec la zone dorée. Ajuste et revalide.';
+    fb.className = 'feedback err';
+  }
+}
+
+// ─── Épreuve 2 : interception de mots (6 mots + 2 leurres) ───
+const wordList = [
+  { text:'ON',       order:0,  left:'8%',  top:'20px' },
+  { text:'BRUIT',    order:-1, left:'62%', top:'20px' },
+  { text:'ARRIVE',   order:1,  left:'35%', top:'55px' },
+  { text:'DEMAIN',   order:2,  left:'70%', top:'90px' },
+  { text:'PARASITE', order:-1, left:'8%',  top:'90px' },
+  { text:'AVEC',     order:3,  left:'42%', top:'125px' },
+  { text:'UN',       order:4,  left:'15%', top:'160px' },
+  { text:'CÂBLE',    order:5,  left:'45%', top:'160px' }
+];
+const REAL_WORD_COUNT = wordList.filter(w => w.order >= 0).length;
+let wordClickedCount = 0;
+
+function startWords(){
+  document.getElementById('wordStartBtn').style.display = 'none';
+  wordClickedCount = 0;
+  const area = document.getElementById('wordArea');
+  area.innerHTML = '';
+  wordList.forEach((w) => {
+    const el = document.createElement('div');
+    el.className = 'word-target';
+    el.textContent = w.text;
+    el.style.left = w.left;
+    el.style.top = w.top;
+    el.dataset.order = w.order;
+    el.onclick = () => pickWord(el, w.order);
+    area.appendChild(el);
+  });
+  document.getElementById('wordStatus').textContent = 'Clique les mots dans l\'ordre de lecture.';
+}
+
+function pickWord(el, order){
+  const fb = document.getElementById('feedback2');
+  if(order === wordClickedCount){
+    el.style.opacity = '.3';
+    el.onclick = null;
+    wordClickedCount++;
+    if(wordClickedCount === REAL_WORD_COUNT){
+      fb.textContent = '✔ Message reconstitué. Fragment récupéré : CABLE';
+      fb.className = 'feedback ok';
+      document.getElementById('step2').classList.add('done');
+      LUTYN.revealStep('step3');
+      LUTYN.scrollToEl('step3');
+    }
+  } else {
+    el.classList.add('wrong-order');
+    fb.textContent = '✘ Ce n\'est pas le bon ordre de lecture. Relance.';
+    fb.className = 'feedback err';
+    setTimeout(() => {
+      document.getElementById('wordStartBtn').style.display = 'inline-block';
+      document.getElementById('wordStartBtn').textContent = 'Réessayer';
+      document.getElementById('wordArea').innerHTML = '';
+    }, 500);
+  }
+}
+
+// ─── Épreuve 3 : réflexes ────────────────────────────────────
+let reflexState = 'idle';
+let reflexTimeout, reflexStart;
+
+function reflexAction(){
+  const btn = document.getElementById('reflexBtn');
+  const fb = document.getElementById('feedback3');
+
+  if(reflexState === 'idle'){
+    reflexState = 'waiting';
+    btn.textContent = 'Écoute en cours...';
+    btn.className = 'reflex-btn waiting';
+    fb.textContent = '';
+    const delay = 1500 + Math.random()*4000;
+    reflexTimeout = setTimeout(() => {
+      reflexState = 'go';
+      btn.textContent = 'PIC DÉTECTÉ !';
+      btn.className = 'reflex-btn go';
+      reflexStart = performance.now();
+    }, delay);
+  } else if(reflexState === 'waiting'){
+    clearTimeout(reflexTimeout);
+    reflexState = 'idle';
+    btn.textContent = 'Écouter';
+    btn.className = 'reflex-btn idle';
+    fb.textContent = '✘ Trop tôt — le pic n\'a pas encore eu lieu. Relance.';
+    fb.className = 'feedback err';
+  } else if(reflexState === 'go'){
+    const rt = Math.round(performance.now() - reflexStart);
+    reflexState = 'idle';
+    if(rt < 600){
+      btn.textContent = 'Signal confirmé';
+      btn.className = 'reflex-btn done';
+      btn.onclick = null;
+      fb.textContent = '✔ ' + rt + ' ms. Fragment récupéré : 3';
+      fb.className = 'feedback ok';
+      document.getElementById('step3').classList.add('done');
+      showFinal();
+      LUTYN.scrollToEl('finalBlock');
+    } else {
+      btn.textContent = 'Écouter';
+      btn.className = 'reflex-btn idle';
+      fb.textContent = '✘ ' + rt + ' ms — le pic est déjà passé. Réessaie.';
+      fb.className = 'feedback err';
+    }
+  }
+}
+
+function showFinal(){
+  document.getElementById('fragments').innerHTML =
+    '<span class="fragment">DEMAIN</span><span class="fragment">CABLE</span><span class="fragment">3</span>';
+  document.getElementById('finalBlock').classList.add('visible');
+}
+
+function checkFinal(){
+  const val = document.getElementById('inputFinal').value.trim().toUpperCase().replace(/[\s-]/g,'');
+  const fb = document.getElementById('feedbackFinal');
+  if(val === 'DEMAINCABLE3'){
+    fb.textContent = '✔ Code accepté.';
+    fb.className = 'feedback ok';
+    document.getElementById('codeReveal').classList.add('visible');
+  } else {
+    fb.textContent = '✘ Code refusé. Relis les trois fragments ci-dessus.';
+    fb.className = 'feedback err';
+  }
+}
+
+function resetAll(){
+  dialAngle = 0;
+  document.getElementById('dialNeedle').style.transform = 'translateX(-50%) rotate(180deg)';
+  document.getElementById('dialBtn').disabled = false;
+  document.getElementById('feedback1').textContent = '';
+  document.getElementById('step1').classList.remove('done');
+
+  document.getElementById('step2').classList.remove('visible','done');
+  document.getElementById('wordArea').innerHTML = '';
+  document.getElementById('wordStartBtn').style.display = 'inline-block';
+  document.getElementById('wordStartBtn').textContent = 'Afficher';
+  document.getElementById('wordStatus').textContent = 'Clique sur "Afficher" pour faire apparaître les mots.';
+  wordClickedCount = 0;
+  document.getElementById('feedback2').textContent = '';
+
+  document.getElementById('step3').classList.remove('visible','done');
+  reflexState = 'idle';
+  clearTimeout(reflexTimeout);
+  const btn = document.getElementById('reflexBtn');
+  btn.textContent = 'Écouter';
+  btn.className = 'reflex-btn idle';
+  btn.onclick = reflexAction;
+  document.getElementById('feedback3').textContent = '';
+
+  document.getElementById('finalBlock').classList.remove('visible');
+  document.getElementById('feedbackFinal').textContent = '';
+  document.getElementById('inputFinal').value = '';
+  document.getElementById('codeReveal').classList.remove('visible');
+}
+</script>
+
+</body>
+</html>

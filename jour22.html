@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LUTYN — Jour 22</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/lutyn-shared.css">
+<style>
+  /* ─ styles propres au Jour 22 (Acte III) ─ */
+  .hud-line{ display:flex; justify-content:space-between; font-size:12px; color:var(--dim); margin-bottom:6px; gap:8px; }
+  .hud-line b{ color:var(--or-bright); }
+  .bar{ height:8px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:4px; overflow:hidden; margin-bottom:10px; }
+  .bar-fill{ height:100%; width:0%; background:var(--or); }
+  .bar-fill.time{ width:100%; background:var(--sapin-light); }
+  .play-canvas{ display:block; width:100%; max-width:420px; margin:0 auto 10px; background:#030504; border:1px solid var(--sapin); border-radius:6px; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+
+  .reveal{ display:none; margin-top:14px; padding:14px 16px; border:1.5px solid var(--or-bright); border-radius:6px; background:rgba(201,162,39,.08); font-size:13px; color:var(--creme); line-height:1.7; text-align:justify; }
+  .reveal.visible{ display:block; }
+  .reveal b{ color:var(--or-bright); }
+  .lloy-message{ display:none; margin-top:14px; padding:14px 16px; border:1px solid var(--or); border-radius:4px; background:rgba(201,162,39,.06); font-size:12.5px; line-height:1.7; }
+  .lloy-message.visible{ display:block; }
+  .lloy-message .from{ font-size:10.5px; letter-spacing:.15em; color:var(--dim); margin-bottom:6px; }
+  .lloy-message .body{ color:var(--creme); font-style:italic; text-align:justify; }
+  .lloy-message .sign{ color:var(--or-bright); text-align:right; margin-top:6px; letter-spacing:.1em; }
+</style>
+</head>
+<body>
+
+<div class="snow" id="snow"></div>
+
+<div class="terminal">
+  <div class="titlebar">
+    <span class="dot r"></span><span class="dot o"></span><span class="dot"></span>
+    LUTYN-OS // LIEN DE DONNÉES → COMMANDANT // SESSION 22
+  </div>
+
+  <div class="content">
+    <div class="wordmark">LUTYN</div>
+    <div class="subtitle">Journal de bord — Jour 22</div>
+    <div class="act-tag">ACTE III — CAP SUR LA TERRE</div>
+
+    <div class="narrative"><div class="voice-label">📓 Journal de LUTYN</div>Trois jours pour arriver le 25. Mes réserves ne suffisent pas : il faut emprunter de la vitesse à Jupiter, en tournant autour avant de s'en éloigner. <span class="yname"></span> appelle ça « faire la fronde ». Moi, j'appelle ça une assistance gravitationnelle, mais elle a refusé de changer de mot.</div>
+
+    <div class="mission">
+      <strong>🎯 ORDRE DE MISSION</strong> — <span id="missionText"></span>
+    </div>
+
+    <div class="festive-ship" id="festiveShip"></div>
+
+    <div class="start-container" id="startContainer">
+      <button class="start-btn" onclick="LUTYN.startMission()">▶ Démarrer la mission du jour</button>
+    </div>
+
+    <!-- ÉPREUVE 1 : LA FRONDE -->
+    <div class="step" id="step1">
+      <div class="step-label">Épreuve 1 / 3</div>
+      <div class="step-title">La fronde</div>
+      <div class="instructions">Le vaisseau tourne autour de Jupiter. Touche l'écran pour le lâcher : il part tout droit, dans le sens de sa flèche. Il doit passer par la porte dorée. Trois passages réussis, et la porte change de place à chaque fois. Trois ratés, et il faut tout recommencer.</div>
+      <div class="hud-line"><span>Passages : <b id="slingOk">0</b> / 3</span><span>Ratés : <b id="slingMiss">0</b> / 3</span></div>
+      <canvas class="play-canvas" id="slingCanvas"></canvas>
+      <div class="row center"><button class="validate-btn" id="slingStartBtn" onclick="startSling()">Entrer en orbite</button></div>
+      <div class="feedback" id="feedback1"></div>
+    </div>
+
+    <!-- ÉPREUVE 2 : LE CALCUL DE ROUTE -->
+    <div class="step" id="step2">
+      <div class="step-label">Épreuve 2 / 3</div>
+      <div class="step-title">Le calcul de route</div>
+      <div class="instructions">LUTYN calcule la route étape par étape, et chaque étape repose sur la précédente. Un bloc de calcul glisse au-dessus de la pile : touche l'écran pour le poser. Ce qui dépasse est perdu et le bloc suivant sera plus étroit. Il faut empiler dix étapes.</div>
+      <div class="hud-line"><span>Étapes : <b id="stackCount">0</b> / 10</span></div>
+      <canvas class="play-canvas" id="stackCanvas"></canvas>
+      <div class="row center"><button class="validate-btn" id="stackStartBtn" onclick="startStack()">Lancer le calcul</button></div>
+      <div class="feedback" id="feedback2"></div>
+    </div>
+
+    <!-- ÉPREUVE 3 : LES RELAIS -->
+    <div class="step" id="step3">
+      <div class="step-label">Épreuve 3 / 3</div>
+      <div class="step-title">Les relais</div>
+      <div class="instructions">LUTYN veut envoyer un message à la Terre. Il doit passer par une chaîne de relais. Touche un relais pour le faire pivoter d'un quart de tour, jusqu'à relier l'antenne, à gauche, à la Terre, à droite. Deux réseaux, chacun en temps limité.</div>
+      <div class="hud-line"><span>Réseau <b id="pipeRound">1</b> / 2</span><span>Temps restant : <b id="pipeLeft">–</b></span></div>
+      <div class="bar"><div class="bar-fill time" id="pipeTime"></div></div>
+      <canvas class="play-canvas" id="pipeCanvas"></canvas>
+      <div class="row center"><button class="validate-btn" id="pipeStartBtn" onclick="startPipes()">Ouvrir le réseau</button></div>
+      <div class="feedback" id="feedback3"></div>
+      <div class="lloy-message" id="sentMessage">
+        <div class="from">📡 MESSAGE SORTANT — VAISSEAU DE SAUVETAGE → TERRE</div>
+        <div class="body">« Arrivée prévue le 25. Équipage : deux. Plus un grelot. »</div>
+        <div class="sign">— LUTYN</div>
+      </div>
+      <div class="reveal" id="sentStory"><div class="voice-label">📓 Journal de LUTYN</div><span class="yname"></span> voulait ajouter « Prépare le chocolat chaud. » J'ai refusé : la bande passante est limitée. Elle l'a ajouté quand même.</div>
+    </div>
+
+    <!-- ASSEMBLAGE FINAL -->
+    <div class="final" id="finalBlock">
+      <div class="step-label">Assemblage</div>
+      <div class="step-title">Fragments récupérés</div>
+      <div class="instructions">Colle les 3 fragments bout à bout, sans espace ni tiret, et saisis le tout.</div>
+      <div class="fragments" id="fragments"></div>
+      <div class="row">
+        <input type="text" id="inputFinal" placeholder="code complet, sans espaces" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+        <button class="validate-btn" onclick="checkFinal()">Valider</button>
+      </div>
+      <div class="feedback" id="feedbackFinal"></div>
+
+      <div class="photo-frame" id="photoFrame">
+        <div><img data-photo="images/photo-jour22" alt="Année 6"></div>
+        <div class="photo-fallback">📷 Emplacement réservé à une photo — place un fichier nommé <strong style="color:var(--or-bright);">photo-jour22</strong> (.PNG ou .jpg) dans le dossier images.</div>
+        <div class="photo-caption">Boîte à souvenirs — Année 6.</div>
+        <div class="lutyn-reaction"><div class="voice-label">📓 Journal de LUTYN</div><span class="yname"></span> accroche la sixième photo et je l'éclaire. Il reste trois crochets libres.</div>
+      </div>
+    </div>
+
+    <div class="code-reveal" id="codeReveal">
+      <div class="label">Code de déverrouillage — Jour 23</div>
+      <div class="code">FRONDE-22-RELAIS</div>
+      <div class="hint">📓 Vitesse empruntée, route calculée, message envoyé. Plus que trois jours. — LUTYN</div>
+      <div class="index-return"><a class="index-btn" href="index.html#jour23">↩ Retour à l'index</a></div>
+    </div>
+  </div>
+
+  <div class="footer-bar">
+    <span class="day-tag">22 / 25</span>
+    <button class="reset-btn" onclick="resetAll()">↺ Réinitialiser</button>
+  </div>
+</div>
+
+<script src="js/lutyn-shared.js"></script>
+<script>
+LUTYN.initSnow();
+// Acte III — Jour 22 : cinq photos accrochées au départ, la sixième après le code final
+const SHIP_CAPTION_START = 'Cinq photos accrochées : années 1 à 5. Cap : la Terre.';
+const SHIP_CAPTION_END = 'Sixième photo accrochée : année 6. Encore trois photos d\'ici Noël.';
+LUTYN.renderShipFestive(5, SHIP_CAPTION_START, { grelot: true });
+LUTYN.typeMission(`Prends de la vitesse autour de Jupiter, aide LUTYN à calculer la route, puis fais passer son message jusqu'à la Terre. Au bout : un code.`);
+
+const IS_TOUCH = window.matchMedia('(pointer: coarse)').matches;
+
+function setupCanvas(id, W, H){
+  const c = document.getElementById(id);
+  const dpr = Math.max(1, window.devicePixelRatio || 1);
+  c.width = W * dpr; c.height = H * dpr;
+  c.style.aspectRatio = W + ' / ' + H;
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { c, ctx, W, H };
+}
+function toLogical(cv, e){
+  const r = cv.c.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width * cv.W, y: (e.clientY - r.top) / r.height * cv.H };
+}
+
+// ─── Épreuve 1 : la fronde ──────────────────────────────────
+const SL_CX = 180, SL_CY = 170, SL_R = 72, SL_GATE_R = 150;
+const SL_TOL = IS_TOUCH ? 24 : 19;          // demi-largeur de la porte (px)
+const SL_SPEEDS = [75, 90, 105];            // °/s pour chaque passage
+const SL_FLY = 260;                         // px/s après le lâcher
+const slCv = setupCanvas('slingCanvas', 360, 340);
+let sl = null, slRaf = null;
+
+function slNewGate(){
+  // la porte : un point à SL_GATE_R du centre, orientée perpendiculairement à la trajectoire idéale
+  sl.gateA = Math.random() * Math.PI * 2;
+  sl.gx = SL_CX + SL_GATE_R * Math.cos(sl.gateA);
+  sl.gy = SL_CY + SL_GATE_R * Math.sin(sl.gateA);
+  // direction de passage idéale (tangente lâchée depuis l'orbite)
+  const back = Math.acos(SL_R / SL_GATE_R);
+  const relA = sl.gateA - back;
+  sl.gdx = -Math.sin(relA); sl.gdy = Math.cos(relA);
+}
+
+function drawSling(){
+  const { ctx, W, H } = slCv;
+  ctx.fillStyle = '#030504'; ctx.fillRect(0, 0, W, H);
+  // étoiles de fond
+  ctx.fillStyle = 'rgba(242,232,213,.35)';
+  for(let i = 0; i < 40; i++){ ctx.fillRect((i * 97) % W, (i * 53 + 17) % H, 1, 1); }
+  // Jupiter
+  const g = ctx.createRadialGradient(SL_CX - 10, SL_CY - 10, 4, SL_CX, SL_CY, 38);
+  g.addColorStop(0, '#e8c99a'); g.addColorStop(1, '#8a5a32');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(SL_CX, SL_CY, 36, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(120,70,40,.6)'; ctx.lineWidth = 3;
+  [-10, 4, 14].forEach(dy => { ctx.beginPath(); ctx.moveTo(SL_CX - 33, SL_CY + dy); ctx.lineTo(SL_CX + 33, SL_CY + dy); ctx.stroke(); });
+  // orbite
+  ctx.strokeStyle = 'rgba(111,143,124,.5)'; ctx.lineWidth = 1; ctx.setLineDash([3, 4]);
+  ctx.beginPath(); ctx.arc(SL_CX, SL_CY, SL_R, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+  if(!sl) return;
+  // porte
+  const px = -sl.gdy, py = sl.gdx;
+  ctx.strokeStyle = '#e3c04f'; ctx.lineWidth = 3;
+  [[1], [-1]].forEach(([s]) => {
+    ctx.beginPath();
+    ctx.moveTo(sl.gx + s * px * SL_TOL, sl.gy + s * py * SL_TOL);
+    ctx.lineTo(sl.gx + s * px * (SL_TOL + 12), sl.gy + s * py * (SL_TOL + 12));
+    ctx.stroke();
+  });
+  ctx.fillStyle = 'rgba(227,192,79,.15)';
+  ctx.beginPath(); ctx.arc(sl.gx, sl.gy, SL_TOL, 0, Math.PI * 2); ctx.fill();
+  // traînée
+  if(sl.trail.length > 1){
+    ctx.strokeStyle = 'rgba(242,232,213,.5)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); sl.trail.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
+  }
+  // vaisseau
+  ctx.save(); ctx.translate(sl.x, sl.y); ctx.rotate(Math.atan2(sl.dy, sl.dx));
+  ctx.fillStyle = '#f2e8d5';
+  ctx.beginPath(); ctx.moveTo(11, 0); ctx.lineTo(-7, -7); ctx.lineTo(-3, 0); ctx.lineTo(-7, 7); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+function slPlace(){
+  sl.x = SL_CX + SL_R * Math.cos(sl.a);
+  sl.y = SL_CY + SL_R * Math.sin(sl.a);
+  sl.dx = -Math.sin(sl.a); sl.dy = Math.cos(sl.a);
+}
+
+function startSling(){
+  cancelAnimationFrame(slRaf);
+  sl = { ok: 0, miss: 0, a: Math.random() * Math.PI * 2, mode: 'orbit', trail: [], last: performance.now(), running: true };
+  slNewGate();
+  slPlace();
+  document.getElementById('slingOk').textContent = '0';
+  document.getElementById('slingMiss').textContent = '0';
+  document.getElementById('slingStartBtn').style.display = 'none';
+  document.getElementById('feedback1').textContent = '';
+  slRaf = requestAnimationFrame(slTick);
+}
+
+function slTick(now){
+  if(!sl || !sl.running) return;
+  const dt = Math.min(60, now - sl.last) / 1000;
+  sl.last = now;
+  if(sl.mode === 'orbit'){
+    sl.a += SL_SPEEDS[Math.min(sl.ok, 2)] * Math.PI / 180 * dt;
+    slPlace();
+  } else if(sl.mode === 'fly'){
+    sl.x += sl.dx * SL_FLY * dt; sl.y += sl.dy * SL_FLY * dt;
+    sl.trail.push({ x: sl.x, y: sl.y });
+    // passage de la porte ?
+    const hx = sl.x - sl.gx, hy = sl.y - sl.gy;
+    const d = Math.hypot(hx, hy);
+    if(d <= SL_TOL){ slResult(true); }
+    else if(sl.x < -20 || sl.x > slCv.W + 20 || sl.y < -20 || sl.y > slCv.H + 20){ slResult(false); }
+  }
+  drawSling();
+  slRaf = requestAnimationFrame(slTick);
+}
+
+function slResult(ok){
+  const fb = document.getElementById('feedback1');
+  sl.mode = 'pause';
+  if(ok){
+    sl.ok++;
+    document.getElementById('slingOk').textContent = sl.ok;
+    if(sl.ok >= 3){ endSling(); return; }
+    fb.textContent = '✔ Passage réussi : vitesse gagnée. Nouvelle orbite, un peu plus rapide.';
+    fb.className = 'feedback ok';
+  } else {
+    sl.miss++;
+    document.getElementById('slingMiss').textContent = sl.miss;
+    if(sl.miss >= 3){
+      sl.running = false;
+      cancelAnimationFrame(slRaf);
+      fb.textContent = '✘ Trois ratés : le vaisseau a perdu trop de vitesse. Recommence la manœuvre.';
+      fb.className = 'feedback err';
+      const btn = document.getElementById('slingStartBtn');
+      btn.style.display = 'inline-block';
+      btn.textContent = 'Recommencer';
+      return;
+    }
+    fb.textContent = '✘ Porte manquée. Le vaisseau revient en orbite.';
+    fb.className = 'feedback err';
+  }
+  setTimeout(() => {
+    if(!sl || !sl.running) return;
+    sl.trail = [];
+    sl.a = Math.random() * Math.PI * 2;
+    if(ok) slNewGate();
+    slPlace();
+    sl.mode = 'orbit';
+  }, 700);
+}
+
+slCv.c.addEventListener('pointerdown', e => {
+  if(!sl || !sl.running || sl.mode !== 'orbit') return;
+  e.preventDefault();
+  sl.mode = 'fly';
+  sl.trail = [{ x: sl.x, y: sl.y }];
+});
+document.addEventListener('keydown', e => {
+  if(e.key !== ' ' || !sl || !sl.running || sl.mode !== 'orbit') return;
+  e.preventDefault();
+  sl.mode = 'fly';
+  sl.trail = [{ x: sl.x, y: sl.y }];
+});
+
+function endSling(){
+  sl.running = false;
+  cancelAnimationFrame(slRaf);
+  drawSling();
+  const fb = document.getElementById('feedback1');
+  fb.textContent = '✔ Trois passages réussis : le vaisseau file vers la Terre. Fragment récupéré : FRONDE';
+  fb.className = 'feedback ok';
+  document.getElementById('step1').classList.add('done');
+  LUTYN.revealStep('step2');
+  LUTYN.scrollToEl('step2');
+}
+drawSling();
+
+// ─── Épreuve 2 : le calcul de route (empiler) ───────────────
+const ST_N = 10, ST_H = 24, ST_BASE_W = 150;
+const ST_SNAP = IS_TOUCH ? 6 : 4;            // en dessous de cet écart, le bloc se pose pile
+const stCv = setupCanvas('stackCanvas', 300, 340);
+let st = null, stRaf = null;
+
+function drawStack(){
+  const { ctx, W, H } = stCv;
+  ctx.fillStyle = '#030504'; ctx.fillRect(0, 0, W, H);
+  if(!st){
+    ctx.fillStyle = '#1f4d3a'; ctx.fillRect((W - ST_BASE_W) / 2, H - ST_H, ST_BASE_W, ST_H);
+    return;
+  }
+  const off = Math.max(0, (st.blocks.length + 2) * ST_H - (H - 40));
+  const yOf = i => H - (i + 1) * ST_H + off;
+  st.blocks.forEach((b, i) => {
+    ctx.fillStyle = i === 0 ? '#1f4d3a' : 'rgba(201,162,39,' + (0.35 + 0.06 * Math.min(i, 10)) + ')';
+    ctx.fillRect(b.x, yOf(i), b.w, ST_H - 2);
+    if(i > 0){ ctx.strokeStyle = '#e3c04f'; ctx.lineWidth = 1; ctx.strokeRect(b.x + .5, yOf(i) + .5, b.w - 1, ST_H - 3); }
+  });
+  if(st.cut){
+    ctx.fillStyle = 'rgba(193,68,60,' + st.cut.a + ')';
+    ctx.fillRect(st.cut.x, yOf(st.cut.i) + st.cut.fall, st.cut.w, ST_H - 2);
+  }
+  if(st.running && st.mov){
+    const y = yOf(st.blocks.length);
+    ctx.fillStyle = '#e3c04f';
+    ctx.fillRect(st.mov.x, y, st.mov.w, ST_H - 2);
+  }
+}
+
+function startStack(){
+  cancelAnimationFrame(stRaf);
+  st = { blocks: [{ x: (stCv.W - ST_BASE_W) / 2, w: ST_BASE_W }], mov: null, cut: null, last: performance.now(), running: true };
+  stNewBlock();
+  document.getElementById('stackCount').textContent = '0';
+  document.getElementById('stackStartBtn').style.display = 'none';
+  document.getElementById('feedback2').textContent = '';
+  stRaf = requestAnimationFrame(stTick);
+}
+
+function stNewBlock(){
+  const top = st.blocks[st.blocks.length - 1];
+  const fromLeft = st.blocks.length % 2 === 1;
+  const speed = (IS_TOUCH ? 105 : 120) + 14 * (st.blocks.length - 1);
+  st.mov = { x: fromLeft ? -top.w : stCv.W, w: top.w, v: fromLeft ? speed : -speed };
+}
+
+function stTick(now){
+  if(!st || !st.running) return;
+  const dt = Math.min(60, now - st.last) / 1000;
+  st.last = now;
+  const m = st.mov;
+  m.x += m.v * dt;
+  if(m.x + m.w > stCv.W + 10 && m.v > 0) m.v = -m.v;
+  if(m.x < -10 && m.v < 0) m.v = -m.v;
+  if(st.cut){ st.cut.fall += 160 * dt; st.cut.a = Math.max(0, st.cut.a - dt * 1.5); if(st.cut.a <= 0) st.cut = null; }
+  drawStack();
+  stRaf = requestAnimationFrame(stTick);
+}
+
+function stDrop(){
+  if(!st || !st.running) return;
+  const top = st.blocks[st.blocks.length - 1];
+  const m = st.mov;
+  const fb = document.getElementById('feedback2');
+  let x = m.x, w = m.w;
+  if(Math.abs(x - top.x) <= ST_SNAP) x = top.x;
+  const left = Math.max(x, top.x), right = Math.min(x + w, top.x + top.w);
+  const overlap = right - left;
+  if(overlap <= 0){
+    st.running = false;
+    cancelAnimationFrame(stRaf);
+    st.mov = null;
+    drawStack();
+    fb.textContent = '✘ Le bloc est tombé à côté : le calcul s\'effondre. Recommence.';
+    fb.className = 'feedback err';
+    const btn = document.getElementById('stackStartBtn');
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Recommencer le calcul';
+    return;
+  }
+  if(overlap < w) st.cut = { x: x < top.x ? x : right, w: w - overlap, i: st.blocks.length, fall: 0, a: 0.8 };
+  st.blocks.push({ x: left, w: overlap });
+  const n = st.blocks.length - 1;
+  document.getElementById('stackCount').textContent = n;
+  if(n >= ST_N){
+    st.running = false;
+    cancelAnimationFrame(stRaf);
+    st.mov = null;
+    drawStack();
+    fb.textContent = '✔ Dix étapes empilées : la route est calculée. Fragment récupéré : 22';
+    fb.className = 'feedback ok';
+    document.getElementById('step2').classList.add('done');
+    LUTYN.revealStep('step3');
+    LUTYN.scrollToEl('step3');
+    return;
+  }
+  fb.textContent = overlap === w ? '✔ Pile dessus !' : '';
+  fb.className = 'feedback ok';
+  stNewBlock();
+}
+stCv.c.addEventListener('pointerdown', e => { e.preventDefault(); stDrop(); });
+document.addEventListener('keydown', e => { if(e.key === ' ' && st && st.running){ e.preventDefault(); stDrop(); } });
+drawStack();
+
+// ─── Épreuve 3 : les relais (pivoter les tuiles) ────────────
+// bits : haut 1, droite 2, bas 4, gauche 8
+const PIPE_ROUNDS = [{ n: 4, time: IS_TOUCH ? 45 : 40 }, { n: 5, time: IS_TOUCH ? 60 : 55 }];
+const pipeCv = setupCanvas('pipeCanvas', 340, 300);
+let pipes = null, pipeRaf = null, pipeRound = 0;
+const rotMask = m => ((m << 1) | (m >> 3)) & 15;
+
+function buildPipes(n){
+  const grid = Array.from({ length: n }, () => Array(n).fill(0));
+  const onPath = Array.from({ length: n }, () => Array(n).fill(false));
+  const start = Math.floor(Math.random() * n);
+  let cur = start;
+  for(let c = 0; c < n; c++){
+    const target = Math.floor(Math.random() * n);
+    const step = target > cur ? 1 : -1;
+    let r = cur;
+    let entry = 8;                                 // on entre par la gauche
+    while(true){
+      let exit;
+      if(r === target) exit = 2;                   // on sort à droite
+      else exit = step > 0 ? 4 : 1;
+      grid[r][c] = entry | exit;
+      onPath[r][c] = true;
+      if(r === target) break;
+      entry = step > 0 ? 1 : 4;
+      r += step;
+    }
+    cur = target;
+  }
+  // tuiles hors du chemin : droites ou coudées au hasard
+  for(let r = 0; r < n; r++) for(let c = 0; c < n; c++){
+    if(!onPath[r][c]) grid[r][c] = Math.random() < 0.5 ? 10 : 3;
+  }
+  return { grid, start, end: cur };
+}
+
+function pipeLit(){
+  const n = pipes.n, lit = Array.from({ length: n }, () => Array(n).fill(false));
+  if(!(pipes.grid[pipes.start][0] & 8)) return { lit, done: false };
+  const q = [[pipes.start, 0]];
+  lit[pipes.start][0] = true;
+  const dirs = [[1, -1, 0, 4], [2, 0, 1, 8], [4, 1, 0, 1], [8, 0, -1, 2]];
+  while(q.length){
+    const [r, c] = q.shift();
+    const m = pipes.grid[r][c];
+    dirs.forEach(([b, dr, dc, opp]) => {
+      if(!(m & b)) return;
+      const rr = r + dr, cc = c + dc;
+      if(rr < 0 || cc < 0 || rr >= n || cc >= n || lit[rr][cc]) return;
+      if(pipes.grid[rr][cc] & opp){ lit[rr][cc] = true; q.push([rr, cc]); }
+    });
+  }
+  const done = lit[pipes.end][n - 1] && (pipes.grid[pipes.end][n - 1] & 2);
+  return { lit, done: !!done };
+}
+
+function pipeGeom(){
+  const n = pipes ? pipes.n : 4;
+  const size = Math.min(240 / n, 56);
+  const ox = (pipeCv.W - size * n) / 2, oy = (pipeCv.H - size * n) / 2;
+  return { n, size, ox, oy };
+}
+
+function drawPipes(){
+  const { ctx, W, H } = pipeCv;
+  ctx.fillStyle = '#030504'; ctx.fillRect(0, 0, W, H);
+  if(!pipes) return;
+  const { n, size, ox, oy } = pipeGeom();
+  const { lit } = pipeLit();
+  for(let r = 0; r < n; r++) for(let c = 0; c < n; c++){
+    const x = ox + c * size, y = oy + r * size, cx = x + size / 2, cy = y + size / 2;
+    ctx.fillStyle = '#0b1410'; ctx.fillRect(x + 1, y + 1, size - 2, size - 2);
+    ctx.strokeStyle = '#1f4d3a'; ctx.lineWidth = 1; ctx.strokeRect(x + 1.5, y + 1.5, size - 3, size - 3);
+    const m = pipes.grid[r][c];
+    ctx.strokeStyle = lit[r][c] ? '#e3c04f' : '#6f8f7c';
+    ctx.lineWidth = lit[r][c] ? 6 : 5; ctx.lineCap = 'round';
+    [[1, 0, -1], [2, 1, 0], [4, 0, 1], [8, -1, 0]].forEach(([b, dx, dy]) => {
+      if(m & b){ ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + dx * size / 2, cy + dy * size / 2); ctx.stroke(); }
+    });
+    ctx.fillStyle = lit[r][c] ? '#e3c04f' : '#6f8f7c';
+    ctx.beginPath(); ctx.arc(cx, cy, 4, 0, Math.PI * 2); ctx.fill();
+  }
+  // antenne (gauche) et Terre (droite)
+  const sy = oy + pipes.start * size + size / 2, ey = oy + pipes.end * size + size / 2;
+  ctx.strokeStyle = '#e3c04f'; ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.moveTo(ox - 18, sy); ctx.lineTo(ox, sy); ctx.stroke();
+  ctx.fillStyle = '#e3c04f'; ctx.beginPath(); ctx.arc(ox - 22, sy, 7, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#5aa9e6'; ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.moveTo(ox + n * size, ey); ctx.lineTo(ox + n * size + 16, ey); ctx.stroke();
+  ctx.fillStyle = '#5aa9e6'; ctx.beginPath(); ctx.arc(ox + n * size + 26, ey, 11, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#7fd3a4'; ctx.beginPath(); ctx.arc(ox + n * size + 23, ey - 3, 4, 0, Math.PI * 2); ctx.fill();
+}
+
+function startPipes(){
+  cancelAnimationFrame(pipeRaf);
+  const R = PIPE_ROUNDS[pipeRound];
+  const b = buildPipes(R.n);
+  pipes = { n: R.n, grid: b.grid, start: b.start, end: b.end, elapsed: 0, last: performance.now(), running: true };
+  // mélange des rotations (sans laisser le réseau déjà connecté)
+  do {
+    for(let r = 0; r < R.n; r++) for(let c = 0; c < R.n; c++){
+      let k = Math.floor(Math.random() * 4);
+      while(k--) pipes.grid[r][c] = rotMask(pipes.grid[r][c]);
+    }
+  } while(pipeLit().done);
+  document.getElementById('pipeRound').textContent = pipeRound + 1;
+  document.getElementById('pipeStartBtn').style.display = 'none';
+  document.getElementById('feedback3').textContent = '';
+  pipeRaf = requestAnimationFrame(pipeTick);
+}
+
+function pipeTick(now){
+  if(!pipes || !pipes.running) return;
+  const dt = Math.min(60, now - pipes.last);
+  pipes.last = now;
+  pipes.elapsed += dt;
+  const limit = PIPE_ROUNDS[pipeRound].time * 1000;
+  const left = Math.max(0, limit - pipes.elapsed);
+  document.getElementById('pipeLeft').textContent = Math.ceil(left / 1000) + ' s';
+  document.getElementById('pipeTime').style.width = (left / limit * 100) + '%';
+  drawPipes();
+  if(left <= 0){
+    pipes.running = false;
+    const fb = document.getElementById('feedback3');
+    fb.textContent = '✘ Temps écoulé : la fenêtre de transmission s\'est refermée. Recommence ce réseau.';
+    fb.className = 'feedback err';
+    const btn = document.getElementById('pipeStartBtn');
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Recommencer le réseau';
+    return;
+  }
+  pipeRaf = requestAnimationFrame(pipeTick);
+}
+
+pipeCv.c.addEventListener('pointerdown', e => {
+  if(!pipes || !pipes.running) return;
+  e.preventDefault();
+  const p = toLogical(pipeCv, e);
+  const { n, size, ox, oy } = pipeGeom();
+  const c = Math.floor((p.x - ox) / size), r = Math.floor((p.y - oy) / size);
+  if(r < 0 || c < 0 || r >= n || c >= n) return;
+  pipes.grid[r][c] = rotMask(pipes.grid[r][c]);
+  drawPipes();
+  if(pipeLit().done) pipeRoundDone();
+});
+
+function pipeRoundDone(){
+  pipes.running = false;
+  cancelAnimationFrame(pipeRaf);
+  drawPipes();
+  const fb = document.getElementById('feedback3');
+  if(pipeRound === 0){
+    pipeRound = 1;
+    fb.textContent = '✔ Premier réseau relié. Le second est plus grand.';
+    fb.className = 'feedback ok';
+    const btn = document.getElementById('pipeStartBtn');
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Ouvrir le second réseau';
+  } else {
+    fb.textContent = '✔ Liaison établie jusqu\'à la Terre. Fragment récupéré : RELAIS';
+    fb.className = 'feedback ok';
+    document.getElementById('step3').classList.add('done');
+    document.getElementById('sentMessage').classList.add('visible');
+    document.getElementById('sentStory').classList.add('visible');
+    showFinal();
+    LUTYN.scrollToEl('sentMessage');
+  }
+}
+drawPipes();
+
+// ─── Assemblage final + photo de l'année 6 ──────────────────
+function showFinal(){
+  document.getElementById('fragments').innerHTML =
+    '<span class="fragment">FRONDE</span><span class="fragment">22</span><span class="fragment">RELAIS</span>';
+  document.getElementById('finalBlock').classList.add('visible');
+}
+
+function checkFinal(){
+  const val = document.getElementById('inputFinal').value.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toUpperCase().replace(/[\s-]/g,'');
+  const fb = document.getElementById('feedbackFinal');
+  if(val === 'FRONDE22RELAIS'){
+    fb.textContent = '✔ Code accepté.';
+    fb.className = 'feedback ok';
+    document.getElementById('photoFrame').classList.add('visible');
+    LUTYN.renderShipFestive(6, SHIP_CAPTION_END, { grelot: true });
+    document.getElementById('codeReveal').classList.add('visible');
+    LUTYN.scrollToEl('photoFrame');
+  } else {
+    fb.textContent = '✘ Code refusé. Relis les trois fragments ci-dessus.';
+    fb.className = 'feedback err';
+  }
+}
+
+// Mode « Relire l'histoire » (jour déjà terminé)
+window.lutynReviewExtras = () => {
+  LUTYN.renderShipFestive(6, SHIP_CAPTION_END, { grelot: true });
+};
+
+function resetAll(){
+  if(sl) sl.running = false;
+  cancelAnimationFrame(slRaf);
+  sl = null;
+  drawSling();
+  document.getElementById('slingOk').textContent = '0';
+  document.getElementById('slingMiss').textContent = '0';
+  document.getElementById('slingStartBtn').style.display = 'inline-block';
+  document.getElementById('slingStartBtn').textContent = 'Entrer en orbite';
+  document.getElementById('feedback1').textContent = '';
+  document.getElementById('step1').classList.remove('done');
+
+  document.getElementById('step2').classList.remove('visible','done');
+  if(st) st.running = false;
+  cancelAnimationFrame(stRaf);
+  st = null;
+  drawStack();
+  document.getElementById('stackCount').textContent = '0';
+  document.getElementById('stackStartBtn').style.display = 'inline-block';
+  document.getElementById('stackStartBtn').textContent = 'Lancer le calcul';
+  document.getElementById('feedback2').textContent = '';
+
+  document.getElementById('step3').classList.remove('visible','done');
+  if(pipes) pipes.running = false;
+  cancelAnimationFrame(pipeRaf);
+  pipes = null; pipeRound = 0;
+  drawPipes();
+  document.getElementById('pipeRound').textContent = '1';
+  document.getElementById('pipeLeft').textContent = '–';
+  document.getElementById('pipeTime').style.width = '100%';
+  document.getElementById('pipeStartBtn').style.display = 'inline-block';
+  document.getElementById('pipeStartBtn').textContent = 'Ouvrir le réseau';
+  document.getElementById('feedback3').textContent = '';
+  document.getElementById('sentMessage').classList.remove('visible');
+  document.getElementById('sentStory').classList.remove('visible');
+
+  document.getElementById('finalBlock').classList.remove('visible');
+  document.getElementById('feedbackFinal').textContent = '';
+  document.getElementById('inputFinal').value = '';
+  document.getElementById('photoFrame').classList.remove('visible');
+  document.getElementById('codeReveal').classList.remove('visible');
+  LUTYN.renderShipFestive(5, SHIP_CAPTION_START, { grelot: true });
+}
+</script>
+
+</body>
+</html>

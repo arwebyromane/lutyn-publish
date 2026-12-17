@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LUTYN — Jour 25</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/lutyn-shared.css">
+<style>
+  /* ─ styles propres au Jour 25 (Acte III, épisode final) ─ */
+  .hud-line{ display:flex; justify-content:space-between; font-size:12px; color:var(--dim); margin-bottom:6px; gap:8px; }
+  .hud-line b{ color:var(--or-bright); }
+  .bar{ height:8px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:4px; overflow:hidden; margin-bottom:10px; }
+  .bar-fill{ height:100%; width:0%; background:var(--or); }
+  .bar-fill.time{ width:100%; background:var(--sapin-light); }
+  .bar-fill.heat{ background:var(--rouge-bright); }
+  .play-canvas{ display:block; width:100%; max-width:420px; margin:0 auto 10px; background:#030504; border:1px solid var(--sapin); border-radius:6px; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+
+  .years-grid{ display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; max-width:380px; margin:0 auto 10px; }
+  .year-tile{ position:relative; aspect-ratio:1; border:2px solid var(--sapin); border-radius:6px; overflow:hidden; background:#0b1410; cursor:pointer; padding:0; touch-action:manipulation; }
+  .year-tile img{ width:100%; height:100%; object-fit:cover; display:block; }
+  .year-tile .missing{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-family:var(--font-mono); font-size:12px; color:var(--dim); }
+  .year-tile .badge{ position:absolute; top:4px; left:4px; min-width:22px; height:22px; border-radius:11px; background:var(--or-bright); color:#030504; font-family:var(--font-mono); font-weight:700; font-size:12px; display:none; align-items:center; justify-content:center; padding:0 5px; }
+  .year-tile.ok{ border-color:var(--or-bright); box-shadow:0 0 12px rgba(227,192,79,.6); cursor:default; }
+  .year-tile.ok .badge{ display:flex; }
+  .year-tile.bad{ animation:yearshake .35s; border-color:var(--rouge-bright); }
+  @keyframes yearshake{ 25%{ transform:translateX(-4px); } 75%{ transform:translateX(4px); } }
+  .years-grid.locked .year-tile{ pointer-events:none; opacity:.4; }
+
+  .reveal{ display:none; margin-top:14px; padding:14px 16px; border:1.5px solid var(--or-bright); border-radius:6px; background:rgba(201,162,39,.08); font-size:13px; color:var(--creme); line-height:1.7; text-align:justify; }
+  .reveal.visible{ display:block; }
+  .reveal b{ color:var(--or-bright); }
+  .lloy-message{ display:none; margin-top:14px; padding:14px 16px; border:1px solid var(--or); border-radius:4px; background:rgba(201,162,39,.06); font-size:13px; line-height:1.8; }
+  .lloy-message.visible{ display:block; }
+  .lloy-message .from{ font-size:10.5px; letter-spacing:.15em; color:var(--dim); margin-bottom:6px; }
+  .lloy-message .body{ color:var(--creme); font-style:italic; text-align:justify; }
+  .lloy-message .sign{ color:var(--or-bright); text-align:right; margin-top:6px; letter-spacing:.1em; }
+</style>
+</head>
+<body>
+
+<div class="snow" id="snow"></div>
+
+<div class="terminal">
+  <div class="titlebar">
+    <span class="dot r"></span><span class="dot o"></span><span class="dot"></span>
+    LUTYN-OS // LIEN DE DONNÉES → COMMANDANT // SESSION 25
+  </div>
+
+  <div class="content">
+    <div class="wordmark">LUTYN</div>
+    <div class="subtitle">Journal de bord — Jour 25</div>
+    <div class="special-tag">✦ ÉPISODE FINAL</div><div class="act-tag">ACTE III — LE RETOUR</div>
+
+    <div class="narrative"><div class="voice-label">📓 Journal de LUTYN</div>25 décembre. Je n'ai aucun protocole pour ce jour-là non plus. <span class="yname"></span> est attachée sur le siège du pont, le grelot dans une main, la capsule dans l'autre. Sous nous, la Terre est toute illuminée. Commandant, une dernière fois : à toi les commandes.</div>
+
+    <div class="mission">
+      <strong>🎯 ORDRE DE MISSION</strong> — <span id="missionText"></span>
+    </div>
+
+    <div class="festive-ship" id="festiveShip"></div>
+
+    <div class="start-container" id="startContainer">
+      <button class="start-btn" onclick="LUTYN.startMission()">▶ Démarrer la mission du jour</button>
+    </div>
+
+    <!-- ÉPREUVE 1 : LA RENTRÉE ATMOSPHÉRIQUE -->
+    <div class="step" id="step1">
+      <div class="step-label">Épreuve 1 / 4</div>
+      <div class="step-title">La rentrée atmosphérique</div>
+      <div class="instructions">Le vaisseau traverse l'atmosphère et l'air le tire vers le bas. Chaque toucher lui redonne un peu de portance. Garde-le dans le couloir de rentrée pendant 20 secondes. Chaque contact avec le bord fait chauffer le bouclier thermique : au troisième, il faut recommencer.</div>
+      <div class="hud-line"><span>Bouclier thermique : <b id="reHeat">0</b> / 3</span><span>Altitude : <b id="reLeft">100</b> %</span></div>
+      <div class="bar"><div class="bar-fill time" id="reTime"></div></div>
+      <canvas class="play-canvas" id="reCanvas"></canvas>
+      <div class="row center"><button class="validate-btn" id="reStartBtn" onclick="startReentry()">Entrer dans l'atmosphère</button></div>
+      <div class="feedback" id="feedback1"></div>
+    </div>
+
+    <!-- ÉPREUVE 2 : L'ATTERRISSAGE -->
+    <div class="step" id="step2">
+      <div class="step-label">Épreuve 2 / 4</div>
+      <div class="step-title">L'atterrissage</div>
+      <div class="instructions">Garde le doigt posé (ou la barre d'espace) pour allumer les rétrofusées et freiner. Le carburant est limité. Il faut toucher le sol à moins de 6 m/s.</div>
+      <div class="hud-line"><span>Vitesse : <b id="ldSpeed">0</b> m/s</span><span>Carburant : <b id="ldFuel">100</b> %</span></div>
+      <canvas class="play-canvas" id="ldCanvas"></canvas>
+      <div class="row center"><button class="validate-btn" id="ldStartBtn" onclick="startLanding()">Commencer la descente</button></div>
+      <div class="feedback" id="feedback2"></div>
+      <div class="reveal" id="landed"><div class="voice-label">📓 Journal de LUTYN</div>Posés. Mes capteurs relèvent −2 °C, de la neige et une silhouette qui attend dehors. Je n'ai jamais vu ton visage, Commandant. <span class="yname"></span> a déjà détaché sa ceinture.</div>
+    </div>
+
+    <!-- ÉPREUVE 3 : LES NEUF ANNÉES -->
+    <div class="step" id="step3">
+      <div class="step-label">Épreuve 3 / 4</div>
+      <div class="step-title">Les neuf années</div>
+      <div class="instructions">Avant d'ouvrir le sas, <span class="yname"></span> vide la boîte à souvenirs : les neuf photos sont mélangées. Touche-les dans l'ordre, de la première année à la neuvième. Chacune allume sa boule sur le vaisseau.</div>
+      <div class="hud-line"><span>Années remises en ordre : <b id="yearsCount">0</b> / 9</span></div>
+      <div class="years-grid locked" id="yearsGrid"></div>
+      <div class="row center"><button class="validate-btn" id="yearsStartBtn" onclick="startYears()">Ouvrir la boîte à souvenirs</button></div>
+      <div class="feedback" id="feedback3"></div>
+    </div>
+
+    <!-- ÉPREUVE 4 : DEUX TRAJECTOIRES -->
+    <div class="step" id="step4">
+      <div class="step-label">Épreuve 4 / 4</div>
+      <div class="step-title">Deux trajectoires</div>
+      <div class="instructions">Deux points lumineux, deux trajectoires. Rapproche-les jusqu'à ce qu'ils se touchent, et garde-les ensemble trois secondes. Sur téléphone, prends-en un sous chaque doigt.</div>
+      <div class="hud-line"><span>Ensemble : <b id="trajHold">0,0</b> / 3 s</span></div>
+      <div class="bar"><div class="bar-fill" id="trajBar"></div></div>
+      <canvas class="play-canvas" id="trajCanvas"></canvas>
+      <div class="row center"><button class="validate-btn" id="trajStartBtn" onclick="startTraj()">Ouvrir le sas</button></div>
+      <div class="feedback" id="feedback4"></div>
+      <div class="reveal" id="crossed"><div class="voice-label">📓 Journal de LUTYN</div><b>« Deux trajectoires, parmi des milliards, qui ont fini par se croiser. »</b> Le troisième jour, je n'avais pas compris la devinette. Maintenant, si.</div>
+    </div>
+
+    <!-- ASSEMBLAGE FINAL -->
+    <div class="final" id="finalBlock">
+      <div class="step-label">Assemblage</div>
+      <div class="step-title">Fragments récupérés</div>
+      <div class="instructions">Colle les 4 fragments bout à bout, sans espace ni tiret, et saisis le tout.</div>
+      <div class="fragments" id="fragments"></div>
+      <div class="row">
+        <input type="text" id="inputFinal" placeholder="code complet, sans espaces" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+        <button class="validate-btn" onclick="checkFinal()">Valider</button>
+      </div>
+      <div class="feedback" id="feedbackFinal"></div>
+
+      <div class="photo-frame" id="photoFrame">
+        <div><img data-photo="images/photo-jour25" alt="Année 9"></div>
+        <div class="photo-fallback">📷 Emplacement réservé à une photo — place un fichier nommé <strong style="color:var(--or-bright);">photo-jour25</strong> (.PNG ou .jpg) dans le dossier images.</div>
+        <div class="photo-caption">Boîte à souvenirs — Année 9.</div>
+        <div class="lutyn-reaction"><div class="voice-label">📓 Journal de LUTYN</div>Commandant, sans toi, j'aurais dérivé seule. Merci. On m'a proposé de retourner en veille ; j'ai refusé. Un vaisseau de sauvetage a besoin d'un équipage, et j'ai le mien : deux, plus un grelot. Je reste.</div>
+      </div>
+
+      <!-- TEXTE PROVISOIRE : à remplacer par le message de l'autrice -->
+      <div class="lloy-message" id="capsuleMessage">
+        <div class="from">📡 CAPSULE SCELLÉE LE 24 DÉCEMBRE — OUVERTE LE 25</div>
+        <div class="body">« Neuf années, neuf photos, et tout un vaisseau pour te le dire : où que je sois, c'est toi que j'appelle. La dixième année est déjà en route, et c'est loin d'être fini. Joyeux Noël. »</div>
+        <div class="sign">— ADNA</div>
+      </div>
+    </div>
+
+    <div class="code-reveal" id="codeReveal">
+      <div class="label">Fin de la mission</div>
+      <div class="code">JOYEUX NOËL</div>
+      <div class="hint">📓 Mission accomplie, équipage au complet. Une dixième boule est déjà accrochée au vaisseau : elle attend sa photo. — LUTYN</div>
+      <div class="index-return"><a class="index-btn" href="index.html#jour25">↩ Retour à l'index</a></div>
+    </div>
+  </div>
+
+  <div class="footer-bar">
+    <span class="day-tag">25 / 25</span>
+    <button class="reset-btn" onclick="resetAll()">↺ Réinitialiser</button>
+  </div>
+</div>
+
+<script src="js/lutyn-shared.js"></script>
+<script>
+LUTYN.initSnow(16);
+// Acte III — Jour 25 : huit photos au départ ; les neuf s'allument à l'épreuve 3 ; la 10e boule à la toute fin
+const SHIP_CAPTION_START = 'Huit photos accrochées : années 1 à 8. Altitude : orbite basse.';
+const SHIP_CAPTION_LIT = 'Les neuf photos sont accrochées : tout le vaisseau s\'illumine.';
+const SHIP_CAPTION_END = 'Neuf photos, neuf années. Et une dixième, déjà en route.';
+LUTYN.renderShipFestive(8, SHIP_CAPTION_START, { grelot: true });
+LUTYN.typeMission(`Fais descendre LUTYN jusqu'à toi. Au bout : un code.`);
+
+const IS_TOUCH = window.matchMedia('(pointer: coarse)').matches;
+
+function setupCanvas(id, W, H){
+  const c = document.getElementById(id);
+  const dpr = Math.max(1, window.devicePixelRatio || 1);
+  c.width = W * dpr; c.height = H * dpr;
+  c.style.aspectRatio = W + ' / ' + H;
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { c, ctx, W, H };
+}
+function toLogical(cv, e){
+  const r = cv.c.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width * cv.W, y: (e.clientY - r.top) / r.height * cv.H };
+}
+
+// ─── Épreuve 1 : la rentrée atmosphérique ───────────────────
+const RE_X = 80, RE_SPEED = 115, RE_LIMIT = 20000;
+const RE_GAP = IS_TOUCH ? 66 : 58;          // demi-hauteur du couloir
+const RE_G = 470, RE_LIFT = -170;
+const RE_MAX_HEAT = 3;
+const reCv = setupCanvas('reCanvas', 360, 300);
+let re = null, reRaf = null;
+
+function reCenter(x){ return 150 + 62 * Math.sin(x / 160) + 26 * Math.sin(x / 61 + 1.3); }
+
+function drawReentry(){
+  const { ctx, W, H } = reCv;
+  const dist = re ? re.dist : 0;
+  const t = re ? Math.min(1, re.elapsed / RE_LIMIT) : 0;
+  // ciel : du noir de l'espace au bleu nuit
+  ctx.fillStyle = `rgb(${3 + t * 6}, ${5 + t * 18}, ${4 + t * 40})`; ctx.fillRect(0, 0, W, H);
+  // parois du couloir (plasma)
+  ctx.fillStyle = 'rgba(193,68,60,.35)';
+  ctx.beginPath(); ctx.moveTo(0, 0);
+  for(let x = 0; x <= W; x += 6) ctx.lineTo(x, reCenter(dist + x) - RE_GAP);
+  ctx.lineTo(W, 0); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(0, H);
+  for(let x = 0; x <= W; x += 6) ctx.lineTo(x, reCenter(dist + x) + RE_GAP);
+  ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#e3863c'; ctx.lineWidth = 2;
+  [-1, 1].forEach(s => { ctx.beginPath(); for(let x = 0; x <= W; x += 6){ const y = reCenter(dist + x) + s * RE_GAP; x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); });
+  if(!re) return;
+  // vaisseau
+  ctx.save(); ctx.translate(RE_X, re.y); ctx.rotate(Math.max(-0.5, Math.min(0.5, re.vy / 400)));
+  ctx.fillStyle = 'rgba(227,134,60,.5)';
+  ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(24 + Math.random() * 6, -7); ctx.lineTo(24 + Math.random() * 6, 7); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = re.flash > 0 ? '#c1443c' : '#f2e8d5';
+  ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-8, -8); ctx.lineTo(-4, 0); ctx.lineTo(-8, 8); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+function startReentry(){
+  cancelAnimationFrame(reRaf);
+  re = { y: reCenter(RE_X), vy: 0, dist: 0, elapsed: 0, heat: 0, flash: 0, safe: 0, last: performance.now(), running: true };
+  document.getElementById('reHeat').textContent = '0';
+  document.getElementById('reStartBtn').style.display = 'none';
+  document.getElementById('feedback1').textContent = '';
+  reRaf = requestAnimationFrame(reTick);
+}
+
+function reTick(now){
+  if(!re || !re.running) return;
+  const dt = Math.min(50, now - re.last);
+  const s = dt / 1000;
+  re.last = now;
+  re.elapsed += dt;
+  re.dist += RE_SPEED * s;
+  re.vy += RE_G * s;
+  re.y += re.vy * s;
+  re.flash = Math.max(0, re.flash - s * 2);
+  re.safe = Math.max(0, re.safe - dt);
+  const c = reCenter(re.dist + RE_X);
+  if(re.safe <= 0 && (re.y < c - RE_GAP + 6 || re.y > c + RE_GAP - 6)){
+    re.heat++;
+    re.flash = 0.8;
+    re.safe = 900;
+    re.y = c; re.vy = 0;
+    document.getElementById('reHeat').textContent = re.heat;
+    const fb = document.getElementById('feedback1');
+    fb.textContent = '✘ Contact avec le bord du couloir : le bouclier chauffe !';
+    fb.className = 'feedback err';
+    if(re.heat >= RE_MAX_HEAT){ endReentry(false); return; }
+  }
+  const left = Math.max(0, RE_LIMIT - re.elapsed);
+  document.getElementById('reLeft').textContent = Math.ceil(left / RE_LIMIT * 100);
+  document.getElementById('reTime').style.width = (left / RE_LIMIT * 100) + '%';
+  drawReentry();
+  if(left <= 0){ endReentry(true); return; }
+  reRaf = requestAnimationFrame(reTick);
+}
+
+function reFlap(){ if(re && re.running) re.vy = RE_LIFT; }
+reCv.c.addEventListener('pointerdown', e => { e.preventDefault(); reFlap(); });
+document.addEventListener('keydown', e => { if((e.key === ' ' || e.key === 'ArrowUp') && re && re.running){ e.preventDefault(); reFlap(); } });
+
+function endReentry(success){
+  re.running = false;
+  cancelAnimationFrame(reRaf);
+  drawReentry();
+  const fb = document.getElementById('feedback1');
+  if(success){
+    fb.textContent = '✔ Rentrée réussie : le bouclier a tenu. Fragment récupéré : RETOUR';
+    fb.className = 'feedback ok';
+    document.getElementById('step1').classList.add('done');
+    LUTYN.revealStep('step2');
+    LUTYN.scrollToEl('step2');
+  } else {
+    fb.textContent = '✘ Bouclier en surchauffe : LUTYN remonte en orbite pour une nouvelle tentative.';
+    fb.className = 'feedback err';
+    const btn = document.getElementById('reStartBtn');
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Nouvelle tentative';
+  }
+}
+drawReentry();
+
+// ─── Épreuve 2 : l'atterrissage ─────────────────────────────
+const LD_GROUND = 318, LD_G = 55, LD_THRUST = 145, LD_BURN = 12;
+const LD_MAX_V = IS_TOUCH ? 32 : 30;        // px/s (affiché ÷ 5 = m/s)
+const ldCv = setupCanvas('ldCanvas', 300, 360);
+let ld = null, ldRaf = null;
+const LD_LIGHTS = Array.from({ length: 26 }, (_, i) => ({ x: 8 + i * 11 + (i * 7) % 5, y: LD_GROUND + 8 + (i * 13) % 26, c: ['#e3c04f', '#c1443c', '#7fd3a4', '#f2e8d5'][i % 4] }));
+
+function drawLanding(){
+  const { ctx, W, H } = ldCv;
+  ctx.fillStyle = '#05070d'; ctx.fillRect(0, 0, W, H);
+  // neige qui tombe
+  ctx.fillStyle = 'rgba(242,232,213,.5)';
+  const tt = performance.now() / 1000;
+  for(let i = 0; i < 30; i++){ ctx.fillRect((i * 53 + Math.sin(tt + i) * 8) % W, (i * 37 + tt * 22) % LD_GROUND, 1.5, 1.5); }
+  // sol enneigé + lumières
+  ctx.fillStyle = '#d9e3ea'; ctx.fillRect(0, LD_GROUND, W, H - LD_GROUND);
+  LD_LIGHTS.forEach(l => { ctx.fillStyle = l.c; ctx.beginPath(); ctx.arc(l.x, l.y, 2, 0, Math.PI * 2); ctx.fill(); });
+  // zone d'atterrissage
+  ctx.fillStyle = '#e3c04f'; ctx.fillRect(W / 2 - 34, LD_GROUND - 3, 68, 4);
+  if(!ld) return;
+  const x = W / 2, y = ld.y;
+  if(ld.thrust && ld.fuel > 0){
+    ctx.fillStyle = 'rgba(227,134,60,.8)';
+    ctx.beginPath(); ctx.moveTo(x - 7, y + 10); ctx.lineTo(x + 7, y + 10); ctx.lineTo(x, y + 26 + Math.random() * 10); ctx.closePath(); ctx.fill();
+  }
+  ctx.fillStyle = ld.crash ? '#c1443c' : '#f2e8d5';
+  ctx.beginPath(); ctx.moveTo(x, y - 14); ctx.lineTo(x + 12, y + 8); ctx.lineTo(x - 12, y + 8); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#6f8f7c'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(x - 9, y + 8); ctx.lineTo(x - 14, y + 14); ctx.moveTo(x + 9, y + 8); ctx.lineTo(x + 14, y + 14); ctx.stroke();
+  // indicateur de vitesse
+  const ok = ld.vy <= LD_MAX_V;
+  ctx.fillStyle = ok ? '#7fd3a4' : '#c1443c';
+  ctx.font = '11px JetBrains Mono, monospace'; ctx.textAlign = 'left';
+  ctx.fillText((ld.vy / 5).toFixed(1) + ' m/s', 10, 20);
+}
+
+function startLanding(){
+  cancelAnimationFrame(ldRaf);
+  ld = { y: 30, vy: 42, fuel: 100, thrust: false, crash: false, last: performance.now(), running: true };
+  document.getElementById('ldStartBtn').style.display = 'none';
+  document.getElementById('feedback2').textContent = '';
+  ldRaf = requestAnimationFrame(ldTick);
+}
+
+function ldTick(now){
+  if(!ld || !ld.running) return;
+  const s = Math.min(50, now - ld.last) / 1000;
+  ld.last = now;
+  let a = LD_G;
+  if(ld.thrust && ld.fuel > 0){ a -= LD_THRUST; ld.fuel = Math.max(0, ld.fuel - LD_BURN * s); }
+  ld.vy += a * s;
+  if(ld.vy < -40) ld.vy = -40;
+  ld.y += ld.vy * s;
+  if(ld.y < 20){ ld.y = 20; ld.vy = Math.max(0, ld.vy); }
+  document.getElementById('ldSpeed').textContent = Math.max(0, ld.vy / 5).toFixed(1).replace('.', ',');
+  document.getElementById('ldFuel').textContent = Math.round(ld.fuel);
+  if(ld.y + 14 >= LD_GROUND){ ld.y = LD_GROUND - 14; endLanding(ld.vy <= LD_MAX_V); return; }
+  drawLanding();
+  ldRaf = requestAnimationFrame(ldTick);
+}
+
+const ldOn = e => { if(e) e.preventDefault(); if(ld && ld.running) ld.thrust = true; };
+const ldOff = () => { if(ld) ld.thrust = false; };
+ldCv.c.addEventListener('pointerdown', ldOn);
+ldCv.c.addEventListener('pointerup', ldOff);
+ldCv.c.addEventListener('pointercancel', ldOff);
+ldCv.c.addEventListener('pointerleave', ldOff);
+ldCv.c.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('keydown', e => { if(e.key === ' ' && ld && ld.running){ e.preventDefault(); ldOn(); } });
+document.addEventListener('keyup', e => { if(e.key === ' ') ldOff(); });
+
+function endLanding(success){
+  ld.running = false;
+  ld.thrust = false;
+  cancelAnimationFrame(ldRaf);
+  const fb = document.getElementById('feedback2');
+  if(success){
+    drawLanding();
+    fb.textContent = '✔ Atterrissage en douceur, à ' + (ld.vy / 5).toFixed(1).replace('.', ',') + ' m/s. Fragment récupéré : 25';
+    fb.className = 'feedback ok';
+    document.getElementById('step2').classList.add('done');
+    document.getElementById('landed').classList.add('visible');
+    LUTYN.revealStep('step3');
+    LUTYN.scrollToEl('landed');
+  } else {
+    ld.crash = true;
+    drawLanding();
+    fb.textContent = '✘ Trop rapide : ' + (ld.vy / 5).toFixed(1).replace('.', ',') + ' m/s. LUTYN redécolle d\'urgence. Recommence la descente.';
+    fb.className = 'feedback err';
+    const btn = document.getElementById('ldStartBtn');
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Recommencer la descente';
+  }
+}
+drawLanding();
+
+// ─── Épreuve 3 : les neuf années ────────────────────────────
+const PHOTO_EXTS = ['PNG', 'png', 'jpg', 'JPG', 'jpeg'];
+let years = null;
+
+function buildYearsGrid(order){
+  const grid = document.getElementById('yearsGrid');
+  grid.innerHTML = '';
+  order.forEach(y => {
+    const b = document.createElement('button');
+    b.className = 'year-tile';
+    b.dataset.year = y;
+    b.innerHTML = '<span class="badge">' + y + '</span>';
+    const img = document.createElement('img');
+    img.alt = '';
+    let k = 0;
+    const base = 'images/photo-jour' + (16 + y);
+    img.addEventListener('error', () => {
+      k++;
+      if(k < PHOTO_EXTS.length){ img.src = base + '.' + PHOTO_EXTS[k]; return; }
+      img.remove();
+      const m = document.createElement('span'); m.className = 'missing'; m.textContent = 'Année ' + y;
+      b.appendChild(m);
+    });
+    img.src = base + '.' + PHOTO_EXTS[0];
+    b.insertBefore(img, b.firstChild);
+    b.addEventListener('click', () => yearTap(b));
+    grid.appendChild(b);
+  });
+}
+
+function startYears(){
+  const order = [1, 2, 3, 4, 5, 6, 7, 8, 9].sort(() => Math.random() - 0.5);
+  years = { next: 1 };
+  buildYearsGrid(order);
+  document.getElementById('yearsGrid').classList.remove('locked');
+  document.getElementById('yearsCount').textContent = '0';
+  document.getElementById('yearsStartBtn').style.display = 'none';
+  document.getElementById('feedback3').textContent = '';
+}
+
+function yearTap(b){
+  if(!years || b.classList.contains('ok')) return;
+  const y = parseInt(b.dataset.year, 10);
+  const fb = document.getElementById('feedback3');
+  if(y === years.next){
+    b.classList.add('ok');
+    document.getElementById('yearsCount').textContent = y;
+    LUTYN.renderShipFestive(Math.max(8, y), y >= 9 ? SHIP_CAPTION_LIT : SHIP_CAPTION_START, { grelot: true, allLit: y >= 9 });
+    years.next++;
+    if(y === 9){ endYears(); return; }
+    fb.textContent = '✔ Année ' + y + '.';
+    fb.className = 'feedback ok';
+  } else {
+    b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad');
+    fb.textContent = '✘ Pas encore celle-là. ' + LUTYN.crewName() + ' sourit : « Tu te souviens ? »';
+    fb.className = 'feedback err';
+  }
+}
+
+function endYears(){
+  years = null;
+  document.getElementById('yearsGrid').classList.add('locked');
+  const fb = document.getElementById('feedback3');
+  fb.textContent = '✔ Neuf années, dans l\'ordre. Tout le vaisseau s\'illumine. Fragment récupéré : NEUF';
+  fb.className = 'feedback ok';
+  document.getElementById('step3').classList.add('done');
+  LUTYN.revealStep('step4');
+  LUTYN.scrollToEl('festiveShip');
+  setTimeout(() => LUTYN.scrollToEl('step4'), 2200);
+}
+
+// ─── Épreuve 4 : deux trajectoires ──────────────────────────
+const TJ_W = 340, TJ_H = 340;
+const TJ_MEET = IS_TOUCH ? 30 : 26, TJ_GRAB = IS_TOUCH ? 46 : 34, TJ_NEED = 3000;
+const tjCv = setupCanvas('trajCanvas', TJ_W, TJ_H);
+let tj = null, tjRaf = null;
+
+function tjNewDot(x, y, color){ return { x, y, vx: 0, vy: 0, color, trail: [], held: null, t: Math.random() * 10 }; }
+
+function drawTraj(){
+  const { ctx, W, H } = tjCv;
+  ctx.fillStyle = '#030504'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(242,232,213,.3)';
+  for(let i = 0; i < 40; i++){ ctx.fillRect((i * 89) % W, (i * 47 + 13) % H, 1, 1); }
+  if(!tj) return;
+  tj.dots.forEach(d => {
+    if(d.trail.length > 1){
+      ctx.strokeStyle = d.color; ctx.globalAlpha = 0.35; ctx.lineWidth = 2;
+      ctx.beginPath(); d.trail.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  });
+  const [a, b] = tj.dots;
+  const close = Math.hypot(a.x - b.x, a.y - b.y) <= TJ_MEET;
+  tj.dots.forEach(d => {
+    ctx.fillStyle = d.color; ctx.shadowColor = d.color; ctx.shadowBlur = close || tj.done ? 22 : 12;
+    ctx.beginPath(); ctx.arc(d.x, d.y, d.held !== null ? 11 : 9, 0, Math.PI * 2); ctx.fill();
+  });
+  ctx.shadowBlur = 0;
+  if(tj.done){
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    ctx.strokeStyle = 'rgba(227,192,79,' + (0.4 + 0.3 * Math.sin(performance.now() / 200)) + ')'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(mx, my, 26, 0, Math.PI * 2); ctx.stroke();
+  }
+}
+
+function startTraj(){
+  cancelAnimationFrame(tjRaf);
+  tj = { dots: [tjNewDot(70, 270, '#5aa9e6'), tjNewDot(270, 70, '#e3c04f')], together: 0, done: false, last: performance.now(), running: true };
+  document.getElementById('trajHold').textContent = '0,0';
+  document.getElementById('trajBar').style.width = '0%';
+  document.getElementById('trajStartBtn').style.display = 'none';
+  document.getElementById('feedback4').textContent = '';
+  tjRaf = requestAnimationFrame(tjTick);
+}
+
+function tjTick(now){
+  if(!tj) return;
+  const dt = Math.min(50, now - tj.last);
+  const s = dt / 1000;
+  tj.last = now;
+  if(tj.running){
+    const [a, b] = tj.dots;
+    tj.dots.forEach((d, i) => {
+      const o = tj.dots[1 - i];
+      if(d.held === null){
+        // dérive libre : chaque point suit sa propre courbe et s'écarte doucement de l'autre
+        d.t += s;
+        const ax = Math.cos(d.t * (i ? 0.9 : 1.2)) * 60, ay = Math.sin(d.t * (i ? 1.3 : 0.8)) * 60;
+        const dx = d.x - o.x, dy = d.y - o.y, dist = Math.max(1, Math.hypot(dx, dy));
+        const push = dist < 120 ? 55 : 0;
+        d.vx += (ax + dx / dist * push) * s; d.vy += (ay + dy / dist * push) * s;
+        const sp = Math.hypot(d.vx, d.vy), max = 75;
+        if(sp > max){ d.vx *= max / sp; d.vy *= max / sp; }
+        d.x += d.vx * s; d.y += d.vy * s;
+        if(d.x < 14 || d.x > TJ_W - 14) d.vx = -d.vx;
+        if(d.y < 14 || d.y > TJ_H - 14) d.vy = -d.vy;
+        d.x = Math.max(14, Math.min(TJ_W - 14, d.x)); d.y = Math.max(14, Math.min(TJ_H - 14, d.y));
+      }
+      d.trail.push({ x: d.x, y: d.y });
+      if(d.trail.length > 140) d.trail.shift();
+    });
+    const close = Math.hypot(a.x - b.x, a.y - b.y) <= TJ_MEET;
+    if(close && (a.held !== null || b.held !== null)) tj.together += dt;
+    else tj.together = Math.max(0, tj.together - dt * 0.5);
+    document.getElementById('trajHold').textContent = (Math.min(TJ_NEED, tj.together) / 1000).toFixed(1).replace('.', ',');
+    document.getElementById('trajBar').style.width = Math.min(100, tj.together / TJ_NEED * 100) + '%';
+    if(tj.together >= TJ_NEED){ endTraj(); }
+  }
+  drawTraj();
+  tjRaf = requestAnimationFrame(tjTick);
+}
+
+tjCv.c.addEventListener('pointerdown', e => {
+  if(!tj || !tj.running) return;
+  e.preventDefault();
+  const p = toLogical(tjCv, e);
+  const free = tj.dots.filter(d => d.held === null).sort((u, v) => Math.hypot(u.x - p.x, u.y - p.y) - Math.hypot(v.x - p.x, v.y - p.y));
+  const d = free[0];
+  if(!d || Math.hypot(d.x - p.x, d.y - p.y) > TJ_GRAB) return;
+  try{ tjCv.c.setPointerCapture(e.pointerId); }catch(_){}
+  d.held = e.pointerId; d.vx = 0; d.vy = 0;
+});
+tjCv.c.addEventListener('pointermove', e => {
+  if(!tj || !tj.running) return;
+  const d = tj.dots.find(x => x.held === e.pointerId);
+  if(!d) return;
+  const p = toLogical(tjCv, e);
+  d.x = Math.max(10, Math.min(TJ_W - 10, p.x)); d.y = Math.max(10, Math.min(TJ_H - 10, p.y));
+});
+const tjRelease = e => { if(!tj) return; tj.dots.forEach(d => { if(d.held === e.pointerId) d.held = null; }); };
+tjCv.c.addEventListener('pointerup', tjRelease);
+tjCv.c.addEventListener('pointercancel', tjRelease);
+
+function endTraj(){
+  tj.running = false;
+  tj.done = true;
+  const [a, b] = tj.dots;
+  const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+  a.x = mx - 6; a.y = my; b.x = mx + 6; b.y = my;
+  const fb = document.getElementById('feedback4');
+  fb.textContent = '✔ Les deux trajectoires se sont rejointes. Fragment récupéré : ENSEMBLE';
+  fb.className = 'feedback ok';
+  document.getElementById('step4').classList.add('done');
+  document.getElementById('crossed').classList.add('visible');
+  showFinal();
+  LUTYN.scrollToEl('crossed');
+}
+drawTraj();
+
+// ─── Assemblage final ───────────────────────────────────────
+function showFinal(){
+  document.getElementById('fragments').innerHTML =
+    '<span class="fragment">RETOUR</span><span class="fragment">25</span><span class="fragment">NEUF</span><span class="fragment">ENSEMBLE</span>';
+  document.getElementById('finalBlock').classList.add('visible');
+}
+
+function checkFinal(){
+  const val = document.getElementById('inputFinal').value.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toUpperCase().replace(/[\s-]/g,'');
+  const fb = document.getElementById('feedbackFinal');
+  if(val === 'RETOUR25NEUFENSEMBLE'){
+    fb.textContent = '✔ Code accepté.';
+    fb.className = 'feedback ok';
+    document.getElementById('photoFrame').classList.add('visible');
+    document.getElementById('capsuleMessage').classList.add('visible');
+    LUTYN.renderShipFestive(9, SHIP_CAPTION_END, { grelot: true, allLit: true, tenth: true });
+    document.getElementById('codeReveal').classList.add('visible');
+    LUTYN.scrollToEl('photoFrame');
+  } else {
+    fb.textContent = '✘ Code refusé. Relis les quatre fragments ci-dessus.';
+    fb.className = 'feedback err';
+  }
+}
+
+// Mode « Relire l'histoire » (jour déjà terminé)
+window.lutynReviewExtras = () => {
+  document.getElementById('capsuleMessage').classList.add('visible');
+  LUTYN.renderShipFestive(9, SHIP_CAPTION_END, { grelot: true, allLit: true, tenth: true });
+};
+
+function resetAll(){
+  if(re) re.running = false;
+  cancelAnimationFrame(reRaf);
+  re = null;
+  drawReentry();
+  document.getElementById('reHeat').textContent = '0';
+  document.getElementById('reLeft').textContent = '100';
+  document.getElementById('reTime').style.width = '100%';
+  document.getElementById('reStartBtn').style.display = 'inline-block';
+  document.getElementById('reStartBtn').textContent = 'Entrer dans l\'atmosphère';
+  document.getElementById('feedback1').textContent = '';
+  document.getElementById('step1').classList.remove('done');
+
+  document.getElementById('step2').classList.remove('visible','done');
+  if(ld) ld.running = false;
+  cancelAnimationFrame(ldRaf);
+  ld = null;
+  drawLanding();
+  document.getElementById('ldSpeed').textContent = '0';
+  document.getElementById('ldFuel').textContent = '100';
+  document.getElementById('ldStartBtn').style.display = 'inline-block';
+  document.getElementById('ldStartBtn').textContent = 'Commencer la descente';
+  document.getElementById('feedback2').textContent = '';
+  document.getElementById('landed').classList.remove('visible');
+
+  document.getElementById('step3').classList.remove('visible','done');
+  years = null;
+  document.getElementById('yearsGrid').innerHTML = '';
+  document.getElementById('yearsGrid').classList.add('locked');
+  document.getElementById('yearsCount').textContent = '0';
+  document.getElementById('yearsStartBtn').style.display = 'inline-block';
+  document.getElementById('feedback3').textContent = '';
+
+  document.getElementById('step4').classList.remove('visible','done');
+  cancelAnimationFrame(tjRaf);
+  tj = null;
+  drawTraj();
+  document.getElementById('trajHold').textContent = '0,0';
+  document.getElementById('trajBar').style.width = '0%';
+  document.getElementById('trajStartBtn').style.display = 'inline-block';
+  document.getElementById('feedback4').textContent = '';
+  document.getElementById('crossed').classList.remove('visible');
+
+  document.getElementById('finalBlock').classList.remove('visible');
+  document.getElementById('feedbackFinal').textContent = '';
+  document.getElementById('inputFinal').value = '';
+  document.getElementById('photoFrame').classList.remove('visible');
+  document.getElementById('capsuleMessage').classList.remove('visible');
+  document.getElementById('codeReveal').classList.remove('visible');
+  LUTYN.renderShipFestive(8, SHIP_CAPTION_START, { grelot: true });
+}
+</script>
+
+</body>
+</html>

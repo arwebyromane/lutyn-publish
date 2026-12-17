@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LUTYN — Jour 5</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/lutyn-shared.css">
+<style>
+  /* ─ styles propres au Jour 5 ─ */
+
+  /* réglage de fréquence (slider) */
+  .freq-track{
+    position:relative; height:30px; background:var(--bg-panel-2); border:1px solid var(--sapin);
+    border-radius:15px; margin-bottom:10px; overflow:hidden;
+  }
+  .freq-zone{ position:absolute; top:0; bottom:0; background:rgba(201,162,39,.3); }
+  .freq-cursor{
+    position:absolute; top:2px; width:26px; height:26px; border-radius:50%;
+    background:var(--or); border:2px solid var(--or-bright); left:0; touch-action:none; cursor:grab;
+  }
+  .freq-cursor.grabbing{ cursor:grabbing; }
+  .freq-label{ font-size:10.5px; color:var(--dim); margin-bottom:8px; letter-spacing:.05em; text-align:center; }
+
+  /* mémoire éclair inversée */
+  .digits-row{ display:flex; gap:8px; justify-content:center; margin-bottom:14px; }
+  .digit-box{
+    width:44px; height:44px; border-radius:6px; border:1.5px solid var(--sapin); background:var(--bg-panel-2);
+    display:flex; align-items:center; justify-content:center; font-size:18px; color:var(--or-bright);
+  }
+  .digit-btn{
+    width:44px; height:44px; border-radius:6px; border:1.5px solid var(--sapin); background:var(--bg-panel-2);
+    display:flex; align-items:center; justify-content:center; font-size:18px; color:var(--creme);
+    cursor:pointer; touch-action:manipulation; user-select:none;
+  }
+  .digit-btn.picked{ opacity:.35; border-color:var(--sapin-light); cursor:default; }
+  .digit-btn.wrong{ border-color:var(--rouge-bright); background:rgba(156,43,38,.25); }
+  .digits-pool{ display:flex; gap:8px; justify-content:center; margin-bottom:10px; flex-wrap:wrap; }
+  .digits-status{ text-align:center; font-size:12px; color:var(--dim); margin-bottom:10px; }
+
+  /* frappe rapide */
+  .typing-target{
+    font-size:20px; letter-spacing:.15em; text-align:center; color:var(--or-bright);
+    background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:6px;
+    padding:14px; margin-bottom:12px;
+  }
+  .typing-timer{ height:8px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:4px; overflow:hidden; margin-bottom:12px; }
+  .typing-timer-fill{ height:100%; width:100%; background:var(--or); transition:width .05s linear; }
+  #typingInput.mismatch{ border-color:var(--rouge-bright); }
+</style>
+</head>
+<body>
+
+<div class="snow" id="snow"></div>
+
+<div class="terminal">
+  <div class="titlebar">
+    <span class="dot r"></span><span class="dot o"></span><span class="dot"></span>
+    LUTYN-OS // LIEN DE DONNÉES → COMMANDANT // SESSION 05
+  </div>
+
+  <div class="content">
+    <div class="wordmark">LUTYN</div>
+    <div class="subtitle">Journal de bord — Jour 5</div>
+
+    <div class="narrative">Les fausses alertes réglées, LUTYN retourne fouiller les archives et met la main sur un vrai journal de bord — celui du dernier équipage, avant que tout s'éteigne. Coincé entre deux pages, un petit flocon de papier découpé, visiblement à la main. LUTYN le range de côté sans trop savoir pourquoi, et se concentre sur ce qui l'intéresse vraiment : le signal porteur du journal est faible, mal réglé, presque illisible.</div>
+
+    <div class="mission">
+      <strong>MISSION</strong> — <span id="missionText"></span>
+    </div>
+
+    <div class="ship-diagram" id="shipDiagram"></div>
+
+    <div class="start-container" id="startContainer">
+      <button class="start-btn" onclick="LUTYN.startMission()">▶ Démarrer la mission du jour</button>
+    </div>
+
+    <!-- ÉPREUVE 1 : RÉGLAGE DE FRÉQUENCE -->
+    <div class="step" id="step1">
+      <div class="step-label">Épreuve 1 / 3</div>
+      <div class="step-title">Réglage de fréquence</div>
+      <div class="instructions">Fais glisser le curseur doré jusqu'à la zone surlignée pour capter le signal proprement, puis valide. Le journal est faible : il faudra recommencer une seconde fois sur une autre fréquence.</div>
+      <div class="freq-label">RECHERCHE DE FRÉQUENCE PORTEUSE</div>
+      <div class="freq-track" id="freqTrack">
+        <div class="freq-zone" id="freqZone" style="left:62%; width:14%;"></div>
+        <div class="freq-cursor" id="freqCursor"></div>
+      </div>
+      <div class="row center"><button class="validate-btn" onclick="checkFreq()">Valider la fréquence</button></div>
+      <div class="feedback" id="feedback1"></div>
+    </div>
+
+    <!-- ÉPREUVE 2 : MÉMOIRE ÉCLAIR INVERSÉE -->
+    <div class="step" id="step2">
+      <div class="step-label">Épreuve 2 / 3</div>
+      <div class="step-title">Coordonnées mémorisées</div>
+      <div class="instructions">Une suite de chiffres va s'afficher brièvement, puis se cacher. Reclique-les ensuite dans le même ordre que la suite affichée, le plus vite possible.</div>
+      <div class="digits-status" id="digitsStatus">Clique sur "Afficher" pour voir les chiffres.</div>
+      <div class="digits-row" id="digitsRow"></div>
+      <div class="digits-pool" id="digitsPool" style="display:none;"></div>
+      <div class="row center"><button class="validate-btn" id="digitsStartBtn" onclick="startDigits()">Afficher</button></div>
+      <div class="feedback" id="feedback2"></div>
+    </div>
+
+    <!-- ÉPREUVE 3 : FRAPPE RAPIDE -->
+    <div class="step" id="step3">
+      <div class="step-label">Épreuve 3 / 3</div>
+      <div class="step-title">Retranscription</div>
+      <div class="instructions">Deux passages du journal doivent être retranscrits tels quels, l'un après l'autre, avant que le signal ne se brouille à nouveau. Retape-les exactement, vite.</div>
+      <div class="typing-target" id="typingTarget">— — — —</div>
+      <div class="typing-timer"><div class="typing-timer-fill" id="typingTimerFill"></div></div>
+      <div class="row">
+        <input type="text" id="typingInput" placeholder="retape le passage" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" disabled>
+        <button class="validate-btn" id="typingStartBtn" onclick="startTyping()">Lancer</button>
+      </div>
+      <div class="feedback" id="feedback3"></div>
+    </div>
+
+    <!-- ASSEMBLAGE FINAL -->
+    <div class="final" id="finalBlock">
+      <div class="step-label">Assemblage</div>
+      <div class="step-title">Fragments récupérés</div>
+      <div class="instructions">Colle les 3 fragments bout à bout, sans espace ni tiret, et saisis le tout.</div>
+      <div class="fragments" id="fragments"></div>
+      <div class="row">
+        <input type="text" id="inputFinal" placeholder="code complet, sans espaces">
+        <button class="validate-btn" onclick="checkFinal()">Déverrouiller</button>
+      </div>
+      <div class="feedback" id="feedbackFinal"></div>
+    </div>
+
+    <div class="code-reveal" id="codeReveal">
+      <div class="label">Code de déverrouillage — Jour 6</div>
+      <div class="code">SOS-BALISE-3</div>
+      <div class="hint">Le journal du dernier équipage est enfin lisible : une balise, des coordonnées, un appel resté sans réponse depuis trop longtemps. LUTYN garde ça de côté — elle y reviendra bientôt.</div>
+      <div class="index-return"><a class="index-btn" href="index.html#jour6">↩ Retour à l'index</a></div>
+    </div>
+  </div>
+
+  <div class="footer-bar">
+    <span class="day-tag">05 / 25</span>
+    <button class="reset-btn" onclick="resetAll()">↺ Réinitialiser</button>
+  </div>
+</div>
+
+<script src="js/lutyn-shared.js"></script>
+<script>
+LUTYN.initSnow();
+LUTYN.renderShip(['nav','comm','vital','propulsion','pont','archives','alerte'], 'Système d\'alerte recalibré hier — le voyant est de nouveau fiable.');
+LUTYN.typeMission(`Déchiffre le journal de bord à l'aide des outils ci-dessous. Trois épreuves, toujours basées sur ta rapidité et ta précision, pour obtenir les trois fragments du code de demain.`);
+
+// ─── Épreuve 1 : réglage de fréquence ───────────────────────
+let freqPos = 5;
+(function initFreq(){
+  const track = document.getElementById('freqTrack');
+  const cursor = document.getElementById('freqCursor');
+  let dragging = false;
+
+  function setCursor(pct){
+    freqPos = Math.max(0, Math.min(96, pct));
+    cursor.style.left = freqPos + '%';
+  }
+  setCursor(5);
+
+  cursor.addEventListener('pointerdown', (e) => {
+    dragging = true;
+    cursor.classList.add('grabbing');
+    cursor.setPointerCapture(e.pointerId);
+  });
+  track.addEventListener('pointermove', (e) => {
+    if(!dragging) return;
+    const rect = track.getBoundingClientRect();
+    const pct = ((e.clientX - rect.left) / rect.width) * 100;
+    setCursor(pct);
+  });
+  cursor.addEventListener('pointerup', (e) => {
+    dragging = false;
+    cursor.classList.remove('grabbing');
+    cursor.releasePointerCapture(e.pointerId);
+  });
+})();
+
+const FREQ_ZONE_LEFTS = [62, 30];
+const FREQ_ZONE_WIDTH = 14;
+let freqRound = 0;
+
+function checkFreq(){
+  const fb = document.getElementById('feedback1');
+  const zoneLeft = FREQ_ZONE_LEFTS[freqRound];
+  if(freqPos >= zoneLeft && freqPos <= zoneLeft + FREQ_ZONE_WIDTH){
+    freqRound++;
+    if(freqRound >= FREQ_ZONE_LEFTS.length){
+      fb.textContent = '✔ Signal capté proprement. Fragment récupéré : SOS';
+      fb.className = 'feedback ok';
+      document.getElementById('step1').classList.add('done');
+      LUTYN.revealStep('step2');
+      LUTYN.scrollToEl('step2');
+    } else {
+      fb.textContent = '✔ Première fréquence captée. Une seconde traîne encore dans le bruit.';
+      fb.className = 'feedback ok';
+      freqPos = 5;
+      document.getElementById('freqCursor').style.left = '5%';
+      document.getElementById('freqZone').style.left = FREQ_ZONE_LEFTS[freqRound] + '%';
+    }
+  } else {
+    fb.textContent = '✘ Toujours du bruit. Ajuste encore le curseur.';
+    fb.className = 'feedback err';
+  }
+}
+
+// ─── Épreuve 2 : mémoire éclair inversée ─────────────────────
+let digitsSequence = [];
+let digitsPicked = [];
+let digitsShown = false;
+
+function startDigits(){
+  document.getElementById('digitsStartBtn').style.display = 'none';
+  digitsSequence = [];
+  const used = new Set();
+  while(digitsSequence.length < 7){
+    const n = Math.floor(Math.random()*9)+1;
+    if(!used.has(n)){ used.add(n); digitsSequence.push(n); }
+  }
+  digitsPicked = [];
+  digitsShown = false;
+
+  const row = document.getElementById('digitsRow');
+  row.innerHTML = digitsSequence.map(d => `<div class="digit-box">${d}</div>`).join('');
+  document.getElementById('digitsStatus').textContent = 'Mémorise ces chiffres...';
+  document.getElementById('digitsPool').style.display = 'none';
+
+  setTimeout(() => {
+    row.innerHTML = '';
+    digitsShown = true;
+    document.getElementById('digitsStatus').textContent = 'Reclique-les dans l\'ordre où ils sont apparus.';
+    const shuffled = [...digitsSequence].sort(() => Math.random() - 0.5);
+    const pool = document.getElementById('digitsPool');
+    pool.innerHTML = '';
+    pool.style.display = 'flex';
+    shuffled.forEach(d => {
+      const btn = document.createElement('div');
+      btn.className = 'digit-btn';
+      btn.textContent = d;
+      btn.onclick = () => pickDigit(d, btn);
+      pool.appendChild(btn);
+    });
+  }, 2400);
+}
+
+function pickDigit(d, btn){
+  if(!digitsShown || btn.classList.contains('picked')) return;
+  // On attend les chiffres dans l'ordre exact où ils ont été affichés
+  const expected = digitsSequence[digitsPicked.length];
+  const fb = document.getElementById('feedback2');
+
+  if(d === expected){
+    btn.classList.add('picked');
+    digitsPicked.push(d);
+    if(digitsPicked.length === digitsSequence.length){
+      fb.textContent = '✔ Ordre correct. Fragment récupéré : BALISE';
+      fb.className = 'feedback ok';
+      document.getElementById('step2').classList.add('done');
+      LUTYN.revealStep('step3');
+      LUTYN.scrollToEl('step3');
+    }
+  } else {
+    btn.classList.add('wrong');
+    fb.textContent = '✘ Mauvais ordre. Relance depuis le début.';
+    fb.className = 'feedback err';
+    digitsShown = false;
+    document.getElementById('digitsStartBtn').style.display = 'inline-block';
+    document.getElementById('digitsStartBtn').textContent = 'Réessayer';
+  }
+}
+
+// ─── Épreuve 3 : frappe rapide (2 passages) ──────────────────
+const TYPING_WORDS = ['BALISE07', 'SIGNAL219'];
+const TYPING_DURATION = 6500;
+let typingRound = 0;
+let typingTimerInterval, typingDeadline, typingNextTimeout;
+
+// Même normalisation que pour les codes : majuscules, sans espaces ni tirets
+const normalizeTyping = s => s.toUpperCase().replace(/[\s-]/g,'');
+
+function startTyping(){
+  clearInterval(typingTimerInterval);
+  clearTimeout(typingNextTimeout);
+  document.getElementById('typingStartBtn').style.display = 'none';
+  const input = document.getElementById('typingInput');
+  input.disabled = false;
+  input.value = '';
+  input.classList.remove('mismatch');
+  input.focus();
+  const word = TYPING_WORDS[typingRound];
+  document.getElementById('typingTarget').textContent = word;
+  document.getElementById('typingTimerFill').style.width = '100%';
+  typingDeadline = performance.now() + TYPING_DURATION;
+
+  typingTimerInterval = setInterval(() => {
+    const remaining = typingDeadline - performance.now();
+    const pct = Math.max(0, (remaining / TYPING_DURATION) * 100);
+    document.getElementById('typingTimerFill').style.width = pct + '%';
+    if(remaining <= 0){
+      clearInterval(typingTimerInterval);
+      finishTyping(false);
+    }
+  }, 50);
+
+  input.oninput = () => {
+    const typed = normalizeTyping(input.value);
+    // Bordure rouge dès qu'une faute de frappe est faite, pour que le joueur le voie tout de suite
+    input.classList.toggle('mismatch', !word.startsWith(typed));
+    if(typed === word){
+      clearInterval(typingTimerInterval);
+      finishTyping(true);
+    }
+  };
+}
+
+function finishTyping(success){
+  const input = document.getElementById('typingInput');
+  input.oninput = null;
+  input.classList.remove('mismatch');
+  const fb = document.getElementById('feedback3');
+  if(success){
+    typingRound++;
+    // Entre deux passages, le champ reste actif pour que le clavier mobile ne se referme pas
+    if(typingRound >= TYPING_WORDS.length) input.disabled = true;
+    if(typingRound >= TYPING_WORDS.length){
+      fb.textContent = '✔ Les deux passages sont retranscrits. Fragment récupéré : 3';
+      fb.className = 'feedback ok';
+      document.getElementById('step3').classList.add('done');
+      showFinal();
+      LUTYN.scrollToEl('finalBlock');
+    } else {
+      // Le second passage s'enchaîne tout seul, comme annoncé
+      fb.textContent = '✔ Premier passage retranscrit. Un second suit aussitôt.';
+      fb.className = 'feedback ok';
+      document.getElementById('typingTarget').textContent = '— — — —';
+      typingNextTimeout = setTimeout(startTyping, 900);
+    }
+  } else {
+    input.disabled = true;
+    typingRound = 0;
+    fb.textContent = '✘ Trop lent — le signal s\'est brouillé. On reprend depuis le premier passage.';
+    fb.className = 'feedback err';
+    document.getElementById('typingStartBtn').style.display = 'inline-block';
+    document.getElementById('typingStartBtn').textContent = 'Réessayer';
+  }
+}
+
+function showFinal(){
+  document.getElementById('fragments').innerHTML =
+    '<span class="fragment">SOS</span><span class="fragment">BALISE</span><span class="fragment">3</span>';
+  document.getElementById('finalBlock').classList.add('visible');
+}
+
+function checkFinal(){
+  const val = document.getElementById('inputFinal').value.trim().toUpperCase().replace(/[\s-]/g,'');
+  const fb = document.getElementById('feedbackFinal');
+  if(val === 'SOSBALISE3'){
+    fb.textContent = '✔ Code accepté.';
+    fb.className = 'feedback ok';
+    document.getElementById('codeReveal').classList.add('visible');
+  } else {
+    fb.textContent = '✘ Code refusé. Relis les trois fragments ci-dessus.';
+    fb.className = 'feedback err';
+  }
+}
+
+function resetAll(){
+  freqPos = 5;
+  freqRound = 0;
+  document.getElementById('freqCursor').style.left = '5%';
+  document.getElementById('freqZone').style.left = FREQ_ZONE_LEFTS[0] + '%';
+  document.getElementById('feedback1').textContent = '';
+  document.getElementById('step1').classList.remove('done');
+
+  document.getElementById('step2').classList.remove('visible','done');
+  document.getElementById('digitsRow').innerHTML = '';
+  document.getElementById('digitsPool').innerHTML = '';
+  document.getElementById('digitsPool').style.display = 'none';
+  document.getElementById('digitsStartBtn').style.display = 'inline-block';
+  document.getElementById('digitsStartBtn').textContent = 'Afficher';
+  document.getElementById('digitsStatus').textContent = 'Clique sur "Afficher" pour voir les chiffres.';
+  digitsShown = false; digitsPicked = [];
+  document.getElementById('feedback2').textContent = '';
+
+  document.getElementById('step3').classList.remove('visible','done');
+  clearInterval(typingTimerInterval);
+  clearTimeout(typingNextTimeout);
+  typingRound = 0;
+  document.getElementById('typingInput').oninput = null;
+  document.getElementById('typingInput').classList.remove('mismatch');
+  document.getElementById('typingStartBtn').style.display = 'inline-block';
+  document.getElementById('typingStartBtn').textContent = 'Lancer';
+  document.getElementById('typingTarget').textContent = '— — — —';
+  document.getElementById('typingTimerFill').style.width = '100%';
+  document.getElementById('typingInput').value = '';
+  document.getElementById('typingInput').disabled = true;
+  document.getElementById('feedback3').textContent = '';
+
+  document.getElementById('finalBlock').classList.remove('visible');
+  document.getElementById('feedbackFinal').textContent = '';
+  document.getElementById('inputFinal').value = '';
+  document.getElementById('codeReveal').classList.remove('visible');
+}
+</script>
+
+</body>
+</html>

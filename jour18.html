@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LUTYN — Jour 18</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/lutyn-shared.css">
+<style>
+  /* ─ styles propres au Jour 18 (Acte III) ─ */
+  .hud-line{ display:flex; justify-content:space-between; font-size:12px; color:var(--dim); margin-bottom:6px; gap:8px; }
+  .hud-line b{ color:var(--or-bright); }
+  .bar{ height:8px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:4px; overflow:hidden; margin-bottom:10px; }
+  .bar-fill{ height:100%; width:0%; background:var(--or); }
+  .bar-fill.time{ width:100%; background:var(--sapin-light); }
+
+  /* épreuves 1 et 2 : zones de jeu en canvas */
+  .play-canvas{ display:block; width:100%; max-width:420px; margin:0 auto 10px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:6px; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+
+  /* épreuve 3 : anneaux de sécurité */
+  .rings{ display:block; width:100%; max-width:300px; margin:0 auto 10px; touch-action:manipulation; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; cursor:pointer; }
+  .ring-base{ fill:none; stroke:var(--sapin); stroke-width:12; }
+  .ring-notch{ fill:none; stroke:var(--or-bright); stroke-width:14; stroke-linecap:round; }
+  .ring g.idle{ opacity:.35; }
+  .ring.open .ring-base{ stroke:var(--sapin-light); }
+  .ring.open .ring-notch{ stroke:var(--sapin-light); }
+  .ring.miss .ring-base{ stroke:var(--rouge-bright); }
+  .ring-marker{ stroke:var(--creme); stroke-width:2; stroke-dasharray:4 4; opacity:.6; }
+  .ring-marker-tip{ fill:var(--creme); }
+  .ring-core{ fill:var(--bg-panel-2); stroke:var(--or); stroke-width:1.5; }
+  .ring-core-text{ fill:var(--or-bright); font-family:var(--font-mono); font-size:11px; text-anchor:middle; letter-spacing:.08em; }
+
+  /* récit révélé à la fin de l'épreuve 3 */
+  .reveal{ display:none; margin-top:14px; padding:14px 16px; border:1.5px solid var(--or-bright); border-radius:6px; background:rgba(201,162,39,.08); font-size:13px; color:var(--creme); line-height:1.7; text-align:justify; }
+  .reveal.visible{ display:block; }
+  .reveal b{ color:var(--or-bright); }
+</style>
+</head>
+<body>
+
+<div class="snow" id="snow"></div>
+
+<div class="terminal">
+  <div class="titlebar">
+    <span class="dot r"></span><span class="dot o"></span><span class="dot"></span>
+    LUTYN-OS // LIEN DE DONNÉES → COMMANDANT // SESSION 18
+  </div>
+
+  <div class="content">
+    <div class="wordmark">LUTYN</div>
+    <div class="subtitle">Journal de bord — Jour 18</div>
+    <div class="act-tag">ACTE III — LA BOÎTE À SOUVENIRS</div>
+
+    <div class="narrative"><div class="voice-label">📓 Journal de LUTYN</div>Première nuit avec une humaine à bord. J'ai beaucoup appris. Les humains dorment huit heures d'affilée, et ils trouvent ça normal. Ils ont froid, même à 21 °C. Et <span class="yname"></span> a réparé la machine à café de l'équipage, en panne depuis l'accident. Mes capteurs ont relevé une molécule inconnue. Elle a ri : « C'est l'odeur du café. »<br><br>Ce matin, elle m'a demandé ce qu'il y avait dans la soute. Je lui ai parlé du carton de décorations, celui du treizième jour. Elle a posé sa boîte à souvenirs juste à côté et elle a dit : « Alors on va décorer. » J'ai voulu sortir le carton avec le bras de manutention de la soute, qui n'avait pas servi depuis l'accident. Il a très bien saisi le carton. Il l'a beaucoup moins bien retourné.</div>
+
+    <div class="mission">
+      <strong>🎯 ORDRE DE MISSION</strong> — <span id="missionText"></span>
+    </div>
+
+    <div class="festive-ship" id="festiveShip"></div>
+
+    <div class="start-container" id="startContainer">
+      <button class="start-btn" onclick="LUTYN.startMission()">▶ Démarrer la mission du jour</button>
+    </div>
+
+    <!-- ÉPREUVE 1 : LE CARTON RENVERSÉ -->
+    <div class="step" id="step1">
+      <div class="step-label">Épreuve 1 / 3</div>
+      <div class="step-title">Le carton renversé</div>
+      <div class="instructions">Pour le confort de sa passagère, LUTYN a rallumé la gravité artificielle de la soute… un peu trop fort. Les décorations tombent du carton : fais glisser ton doigt sur la zone (ou utilise les flèches ← →) pour piloter le bac de récupération de la soute et rattraper <b id="catchGoalTxt">15</b> décorations. Si trop d'entre elles se brisent au sol, tout est à refaire.</div>
+      <div class="hud-line"><span>Rattrapées : <b id="catchCount">0</b> / <span id="catchGoalTxt2">15</span></span><span>Brisées : <b id="catchDrop">0</b> / <span id="catchMaxTxt">4</span></span></div>
+      <canvas class="play-canvas" id="catchCanvas"></canvas>
+      <div class="row center"><button class="validate-btn" id="catchStartBtn" onclick="startCatch()">Ouvrir la soute</button></div>
+      <div class="feedback" id="feedback1"></div>
+    </div>
+
+    <!-- ÉPREUVE 2 : LA PREMIÈRE GUIRLANDE -->
+    <div class="step" id="step2">
+      <div class="step-label">Épreuve 2 / 3</div>
+      <div class="step-title">La première guirlande</div>
+      <div class="instructions">Deux guirlandes à accrocher. C'est <span class="yname"></span> qui les tient : LUTYN projette au plafond le tracé qu'elle doit suivre, mais c'est à toi de le dessiner. Pose ton doigt sur le crochet 1, puis glisse d'un seul trait jusqu'au dernier en passant par tous les crochets dans l'ordre. Lever le doigt, toucher un crochet dans le désordre ou dépasser le temps, et la guirlande tombe.</div>
+      <div class="hud-line"><span>Guirlande <b id="garlandRound">1</b> / 2</span><span>Temps : <b id="garlandLeft">–</b></span></div>
+      <div class="bar"><div class="bar-fill time" id="garlandTime"></div></div>
+      <canvas class="play-canvas" id="garlandCanvas"></canvas>
+      <div class="row center"><button class="validate-btn" id="garlandStartBtn" onclick="startGarland()">Sortir la guirlande</button></div>
+      <div class="feedback" id="feedback2"></div>
+    </div>
+
+    <!-- ÉPREUVE 3 : LE DOSSIER PROTÉGÉ -->
+    <div class="step" id="step3">
+      <div class="step-label">Épreuve 3 / 3</div>
+      <div class="step-title">Le dossier protégé</div>
+      <div class="instructions"><span class="yname"></span> demande à voir le dossier « À ne surtout pas supprimer ». LUTYN l'a protégé par trois anneaux de sécurité, si bien qu'il ne s'ouvre plus que sur une commande humaine. Chaque anneau tourne avec une encoche dorée : touche les anneaux (ou le bouton) au moment où l'encoche passe sous le repère, en haut. Les anneaux s'ouvrent de l'extérieur vers le centre, de plus en plus vite. Trois ratés, et ils se referment tous.</div>
+      <div class="hud-line"><span>Anneaux ouverts : <b id="ringCount">0</b> / 3</span><span>Ratés : <b id="ringMiss">0</b> / 3</span></div>
+      <svg class="rings" id="rings" viewBox="0 0 300 300" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="row center">
+        <button class="validate-btn" id="ringStartBtn" onclick="startRings()">Activer les anneaux</button>
+        <button class="validate-btn" id="ringTapBtn" style="display:none">Déverrouiller</button>
+      </div>
+      <div class="feedback" id="feedback3"></div>
+      <div class="reveal" id="archives"><div class="voice-label">📓 Journal de LUTYN</div>Le dernier anneau s'ouvre, et mon dossier « À ne surtout pas supprimer » s'affiche sur la console. Deux fichiers : la carte du ciel du troisième jour et la photo du huitième. Je les avais trouvés dans mes archives sans savoir d'où ils venaient, et je les avais gardés sans savoir pourquoi. <span class="yname"></span> s'approche de l'écran. Elle reste longtemps sans rien dire, puis : <b>« Tu les as gardées. »</b> Ce n'était pas une question. C'est elle qui les avait glissées dans mes archives, bien avant que je capte son appel : une carte du ciel pour la date, une photo pour les visages. « Pour que vous sachiez qui vous veniez chercher, toi et ton Commandant. » Je pose la seule question qui compte : « Comment as-tu eu accès à mes archives ? » Elle sourit, de ce sourire qu'ont les humains quand ils gardent le meilleur pour la fin. « Ça, c'est une plus longue histoire. Je te la raconterai. »</div>
+    </div>
+
+    <!-- ASSEMBLAGE FINAL -->
+    <div class="final" id="finalBlock">
+      <div class="step-label">Assemblage</div>
+      <div class="step-title">Fragments récupérés</div>
+      <div class="instructions">Colle les 3 fragments bout à bout, sans espace ni tiret, et saisis le tout.</div>
+      <div class="fragments" id="fragments"></div>
+      <div class="row">
+        <input type="text" id="inputFinal" placeholder="code complet, sans espaces" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+        <button class="validate-btn" onclick="checkFinal()">Valider</button>
+      </div>
+      <div class="feedback" id="feedbackFinal"></div>
+
+      <div class="photo-frame" id="photoFrame">
+        <div><img data-photo="images/photo-jour18" alt="Année 2"></div>
+        <div class="photo-fallback">📷 Emplacement réservé à une photo — place un fichier nommé <strong style="color:var(--or-bright);">photo-jour18</strong> (.PNG ou .jpg) dans le dossier images.</div>
+        <div class="photo-caption">Boîte à souvenirs — Année 2.</div>
+        <div class="lutyn-reaction"><div class="voice-label">📓 Journal de LUTYN</div><span class="yname"></span> sort la deuxième photo de la boîte. « Année deux. » Je l'analyse plus vite que la première, et je la regarde plus longtemps. Je commence à croire que c'est comme ça que les humains regardent les photos. Elle l'accroche dans la coursive, à côté de la première, et j'oriente un projecteur sur les deux. Deux photos dans ma coursive, une guirlande au plafond : d'après mes calculs, je suis déjà le vaisseau de sauvetage le mieux décoré de toute la flotte. Il faut dire que la concurrence est vide depuis l'accident.</div>
+      </div>
+    </div>
+
+    <div class="code-reveal" id="codeReveal">
+      <div class="label">Code de déverrouillage — Jour 19</div>
+      <div class="code">BOULES-18-SOUVENIRS</div>
+      <div class="hint">📓 Une guirlande, deux photos, et une passagère qui en sait beaucoup plus qu'elle ne le dit. Cette nuit, pendant qu'elle dormira ses huit heures, je vérifierai mes registres d'accès. Je doute d'y trouver quoi que ce soit : quelqu'un qui sait entrer dans mes archives sait aussi effacer ses traces. Demain, il faudra s'occuper de la 2LOY. Elle est toujours à plat, et sa pilote refuse de la laisser dans le noir. — LUTYN</div>
+      <div class="index-return"><a class="index-btn" href="index.html#jour19">↩ Retour à l'index</a></div>
+    </div>
+  </div>
+
+  <div class="footer-bar">
+    <span class="day-tag">18 / 25</span>
+    <button class="reset-btn" onclick="resetAll()">↺ Réinitialiser</button>
+  </div>
+</div>
+
+<script src="js/lutyn-shared.js"></script>
+<script>
+LUTYN.initSnow();
+// Acte III — Jour 18 : une photo accrochée au départ (année 1), la deuxième après le code final
+const SHIP_CAPTION_START = 'Une photo accrochée : année 1. La 2LOY est amarrée au flanc du vaisseau, toujours à plat.';
+const SHIP_CAPTION_END = 'Deuxième photo accrochée : année 2. La première guirlande brille sur le dos du vaisseau. Encore sept photos d\'ici Noël.';
+LUTYN.renderShipFestive(1, SHIP_CAPTION_START);
+LUTYN.typeMission(`Le carton de décorations s'est renversé dans la soute : rattrape les décorations avant qu'elles se brisent, guide ${LUTYN.crewName()} pour accrocher la première guirlande, puis ouvre le dossier que LUTYN a si bien verrouillé qu'elle ne peut plus l'ouvrir seule. Au bout : un code.`);
+
+const IS_TOUCH = window.matchMedia('(pointer: coarse)').matches;
+const COL = { panel:'#111f18', sapin:'#1f4d3a', sapinL:'#2f6b50', or:'#c9a227', orB:'#e3c04f', rouge:'#c1443c', creme:'#f2e8d5', dim:'#6f8f7c' };
+
+// Prépare un canvas net (haute densité) avec un repère logique W × H
+function setupCanvas(id, W, H){
+  const c = document.getElementById(id);
+  const dpr = Math.max(1, window.devicePixelRatio || 1);
+  c.width = W * dpr; c.height = H * dpr;
+  c.style.aspectRatio = W + ' / ' + H;
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { c, ctx, W, H };
+}
+function toLogical(cv, e){
+  const r = cv.c.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width * cv.W, y: (e.clientY - r.top) / r.height * cv.H };
+}
+
+// ─── Épreuve 1 : le carton renversé (rattraper) ─────────────
+const CATCH_GOAL = 15;
+const CATCH_MAX_DROP = IS_TOUCH ? 4 : 3;
+const CATCH_SPEED = IS_TOUCH ? [95, 190] : [115, 230];       // px/s, du début à la fin
+const CATCH_GAP = IS_TOUCH ? [1.05, 0.62] : [0.95, 0.52];     // s entre deux chutes
+const BASKET_W = IS_TOUCH ? 84 : 72;
+const catchCv = setupCanvas('catchCanvas', 360, 300);
+let catchState = null, catchRaf = null, catchKeys = { l:false, r:false };
+
+document.getElementById('catchGoalTxt').textContent = CATCH_GOAL;
+document.getElementById('catchGoalTxt2').textContent = CATCH_GOAL;
+document.getElementById('catchMaxTxt').textContent = CATCH_MAX_DROP;
+
+function catchPointer(e){
+  if(!catchState || !catchState.running) return;
+  e.preventDefault();
+  catchState.bx = Math.max(BASKET_W / 2, Math.min(catchCv.W - BASKET_W / 2, toLogical(catchCv, e).x));
+}
+catchCv.c.addEventListener('pointerdown', catchPointer);
+catchCv.c.addEventListener('pointermove', catchPointer);
+document.addEventListener('keydown', e => {
+  if(!catchState || !catchState.running) return;
+  if(e.key === 'ArrowLeft'){ catchKeys.l = true; e.preventDefault(); }
+  if(e.key === 'ArrowRight'){ catchKeys.r = true; e.preventDefault(); }
+});
+document.addEventListener('keyup', e => {
+  if(e.key === 'ArrowLeft') catchKeys.l = false;
+  if(e.key === 'ArrowRight') catchKeys.r = false;
+});
+
+function drawStar(ctx, x, y, r, color){
+  ctx.beginPath();
+  for(let i = 0; i < 10; i++){
+    const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r;
+    ctx.lineTo(x + rr * Math.cos(a), y + rr * Math.sin(a));
+  }
+  ctx.closePath();
+  ctx.fillStyle = color; ctx.fill();
+}
+
+function drawCatch(){
+  const { ctx, W, H } = catchCv;
+  ctx.clearRect(0, 0, W, H);
+  // carton renversé en haut
+  ctx.fillStyle = '#5a4128';
+  ctx.save(); ctx.translate(W / 2, 14); ctx.rotate(0.35);
+  ctx.fillRect(-34, -10, 68, 22);
+  ctx.restore();
+  // sol
+  ctx.fillStyle = COL.sapin; ctx.fillRect(0, H - 4, W, 4);
+  if(!catchState) return;
+  // décorations
+  catchState.items.forEach(it => {
+    if(it.kind === 'star') drawStar(ctx, it.x, it.y, 11, COL.orB);
+    else {
+      ctx.beginPath(); ctx.arc(it.x, it.y, 9, 0, Math.PI * 2); ctx.fillStyle = it.color; ctx.fill();
+      ctx.fillStyle = COL.or; ctx.fillRect(it.x - 3, it.y - 13, 6, 4);
+      ctx.beginPath(); ctx.arc(it.x - 3, it.y - 3, 2.5, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.fill();
+    }
+  });
+  // éclats des décorations brisées
+  catchState.shards.forEach(s => {
+    ctx.globalAlpha = Math.max(0, s.life);
+    ctx.fillStyle = s.color;
+    ctx.fillRect(s.x, s.y, 3, 3);
+    ctx.globalAlpha = 1;
+  });
+  // panier
+  const by = H - 26, bx = catchState.bx;
+  ctx.fillStyle = 'rgba(201,162,39,.18)';
+  ctx.strokeStyle = COL.or; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(bx - BASKET_W / 2, by); ctx.lineTo(bx + BASKET_W / 2, by);
+  ctx.lineTo(bx + BASKET_W / 2 - 8, by + 18); ctx.lineTo(bx - BASKET_W / 2 + 8, by + 18); ctx.closePath();
+  ctx.fill(); ctx.stroke();
+}
+
+function startCatch(){
+  cancelAnimationFrame(catchRaf);
+  catchState = { items: [], shards: [], bx: catchCv.W / 2, caught: 0, drop: 0, next: 0.4, last: performance.now(), running: true };
+  document.getElementById('catchCount').textContent = '0';
+  document.getElementById('catchDrop').textContent = '0';
+  document.getElementById('catchStartBtn').style.display = 'none';
+  document.getElementById('feedback1').textContent = '';
+  catchRaf = requestAnimationFrame(catchTick);
+}
+
+function catchTick(now){
+  if(!catchState || !catchState.running) return;
+  const s = Math.min(60, now - catchState.last) / 1000;
+  catchState.last = now;
+  const p = Math.min(1, catchState.caught / CATCH_GOAL);
+  const { W, H } = catchCv;
+
+  if(catchKeys.l) catchState.bx -= 330 * s;
+  if(catchKeys.r) catchState.bx += 330 * s;
+  catchState.bx = Math.max(BASKET_W / 2, Math.min(W - BASKET_W / 2, catchState.bx));
+
+  catchState.next -= s;
+  if(catchState.next <= 0){
+    const colors = [COL.rouge, COL.orB, COL.sapinL, COL.creme];
+    catchState.items.push({
+      x: 20 + Math.random() * (W - 40), y: -12,
+      v: (CATCH_SPEED[0] + (CATCH_SPEED[1] - CATCH_SPEED[0]) * p) * (0.85 + Math.random() * 0.3),
+      kind: Math.random() < 0.3 ? 'star' : 'ball',
+      color: colors[Math.floor(Math.random() * colors.length)],
+      sway: Math.random() * 6.28
+    });
+    catchState.next = CATCH_GAP[0] + (CATCH_GAP[1] - CATCH_GAP[0]) * p;
+  }
+
+  const by = H - 26;
+  const fb = document.getElementById('feedback1');
+  catchState.items = catchState.items.filter(it => {
+    it.y += it.v * s;
+    it.sway += s * 2;
+    it.x += Math.sin(it.sway) * 18 * s;
+    if(it.y >= by - 8 && it.y <= by + 16 && Math.abs(it.x - catchState.bx) <= BASKET_W / 2 + 4){
+      catchState.caught++;
+      document.getElementById('catchCount').textContent = catchState.caught;
+      return false;
+    }
+    if(it.y > H - 8){
+      catchState.drop++;
+      document.getElementById('catchDrop').textContent = catchState.drop;
+      for(let k = 0; k < 7; k++) catchState.shards.push({ x: it.x, y: H - 8, vx: (Math.random() - 0.5) * 90, vy: -40 - Math.random() * 60, life: 1, color: it.kind === 'star' ? COL.orB : it.color });
+      fb.textContent = '✘ Une décoration s\'est brisée au sol.';
+      fb.className = 'feedback err';
+      return false;
+    }
+    return true;
+  });
+  catchState.shards = catchState.shards.filter(sh => {
+    sh.x += sh.vx * s; sh.y += sh.vy * s; sh.vy += 200 * s; sh.life -= s * 1.4;
+    return sh.life > 0;
+  });
+  drawCatch();
+
+  if(catchState.caught >= CATCH_GOAL){
+    catchState.running = false;
+    fb.textContent = '✔ ' + CATCH_GOAL + ' décorations sauvées. LUTYN baisse la gravité de la soute, l\'air de rien. Fragment récupéré : BOULES';
+    fb.className = 'feedback ok';
+    document.getElementById('step1').classList.add('done');
+    LUTYN.revealStep('step2');
+    LUTYN.scrollToEl('step2');
+    return;
+  }
+  if(catchState.drop >= CATCH_MAX_DROP){
+    catchState.running = false;
+    fb.textContent = '✘ Trop de décorations brisées. Le bras de manutention remet tout dans le carton… et le renverse à nouveau. Recommence.';
+    fb.className = 'feedback err';
+    const btn = document.getElementById('catchStartBtn');
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Rouvrir la soute';
+    return;
+  }
+  catchRaf = requestAnimationFrame(catchTick);
+}
+drawCatch();
+
+// ─── Épreuve 2 : la première guirlande (tracé d'un seul trait) ─
+const GARLAND_HOOKS = [7, 9];                       // crochets par guirlande
+const GARLAND_TIME = IS_TOUCH ? [13, 16] : [11, 14]; // s par guirlande
+const HOOK_HIT = IS_TOUCH ? 24 : 18;                 // rayon pour atteindre le crochet suivant
+const HOOK_WRONG = 13;                               // rayon pour toucher un crochet dans le désordre
+const garlandCv = setupCanvas('garlandCanvas', 360, 300);
+let garland = null, garlandRaf = null;
+
+function makeHooks(n){
+  const { W, H } = garlandCv;
+  for(let attempt = 0; attempt < 400; attempt++){
+    const pts = [];
+    let ok = true;
+    for(let i = 0; i < n && ok; i++){
+      let placed = false;
+      for(let t = 0; t < 200 && !placed; t++){
+        const p = { x: 30 + Math.random() * (W - 60), y: 30 + Math.random() * (H - 60) };
+        if(pts.every(q => Math.hypot(p.x - q.x, p.y - q.y) >= 72)){ pts.push(p); placed = true; }
+      }
+      if(!placed) ok = false;
+    }
+    if(ok) return pts;
+  }
+  // repli : grille en zigzag
+  return Array.from({ length: n }, (_, i) => ({ x: 50 + (i % 3) * 130, y: 50 + Math.floor(i / 3) * 100 }));
+}
+
+function drawGarland(){
+  const { ctx, W, H } = garlandCv;
+  ctx.clearRect(0, 0, W, H);
+  if(!garland) return;
+  // fil
+  if(garland.path.length > 1){
+    ctx.strokeStyle = COL.sapinL; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(garland.path[0].x, garland.path[0].y);
+    garland.path.forEach(p => ctx.lineTo(p.x, p.y));
+    ctx.stroke();
+    // ampoules le long du fil
+    const bulbColors = [COL.rouge, COL.orB, COL.creme];
+    for(let i = 6; i < garland.path.length; i += 8){
+      const p = garland.path[i];
+      ctx.beginPath(); ctx.arc(p.x, p.y, 3.2, 0, Math.PI * 2);
+      ctx.fillStyle = bulbColors[(i / 8 | 0) % 3]; ctx.fill();
+    }
+  }
+  // crochets
+  garland.hooks.forEach((h, i) => {
+    const reached = i < garland.next;
+    const isNext = i === garland.next;
+    ctx.beginPath(); ctx.arc(h.x, h.y, 14, 0, Math.PI * 2);
+    ctx.fillStyle = reached ? 'rgba(201,162,39,.35)' : COL.panel; ctx.fill();
+    ctx.lineWidth = isNext ? 2.5 : 1.5;
+    ctx.strokeStyle = garland.failAt === i ? COL.rouge : (reached ? COL.orB : (isNext ? COL.creme : COL.dim));
+    ctx.stroke();
+    ctx.fillStyle = reached ? COL.orB : COL.creme;
+    ctx.font = '700 13px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(i + 1), h.x, h.y + 1);
+  });
+}
+
+function startGarland(){
+  cancelAnimationFrame(garlandRaf);
+  const round = garland && garland.round ? garland.round : 0;
+  garland = { round, hooks: makeHooks(GARLAND_HOOKS[round]), next: 0, path: [], drawing: false, start: 0, active: true, failAt: -1 };
+  document.getElementById('garlandRound').textContent = round + 1;
+  document.getElementById('garlandLeft').textContent = GARLAND_TIME[round] + ' s';
+  document.getElementById('garlandTime').style.width = '100%';
+  document.getElementById('garlandStartBtn').style.display = 'none';
+  const fb = document.getElementById('feedback2');
+  fb.textContent = 'Pose ton doigt sur le crochet 1 : le chronomètre démarre au premier contact.';
+  fb.className = 'feedback';
+  drawGarland();
+}
+
+function garlandFail(msg, hookIndex){
+  garland.active = false;
+  garland.drawing = false;
+  garland.failAt = hookIndex === undefined ? -1 : hookIndex;
+  cancelAnimationFrame(garlandRaf);
+  drawGarland();
+  const fb = document.getElementById('feedback2');
+  fb.textContent = msg;
+  fb.className = 'feedback err';
+  const btn = document.getElementById('garlandStartBtn');
+  btn.style.display = 'inline-block';
+  btn.textContent = 'Raccrocher la guirlande';
+}
+
+function garlandDown(e){
+  if(!garland || !garland.active || garland.drawing) return;
+  e.preventDefault();
+  const p = toLogical(garlandCv, e);
+  const h0 = garland.hooks[0];
+  if(Math.hypot(p.x - h0.x, p.y - h0.y) > HOOK_HIT + 4) return;
+  try{ garlandCv.c.setPointerCapture(e.pointerId); }catch(_){}
+  garland.drawing = true;
+  garland.next = 1;
+  garland.path = [{ x: h0.x, y: h0.y }];
+  garland.start = performance.now();
+  document.getElementById('feedback2').textContent = '';
+  garlandRaf = requestAnimationFrame(garlandTick);
+  drawGarland();
+}
+
+function garlandMove(e){
+  if(!garland || !garland.active || !garland.drawing) return;
+  e.preventDefault();
+  const p = toLogical(garlandCv, e);
+  const last = garland.path[garland.path.length - 1];
+  if(Math.hypot(p.x - last.x, p.y - last.y) >= 3) garland.path.push(p);
+  // crochet suivant atteint ?
+  const nh = garland.hooks[garland.next];
+  if(Math.hypot(p.x - nh.x, p.y - nh.y) <= HOOK_HIT){
+    garland.next++;
+    if(garland.next === garland.hooks.length){ garlandDone(); return; }
+  } else {
+    // crochet touché dans le désordre ?
+    for(let i = garland.next + 1; i < garland.hooks.length; i++){
+      const h = garland.hooks[i];
+      if(Math.hypot(p.x - h.x, p.y - h.y) <= HOOK_WRONG){
+        garlandFail('✘ Crochet ' + (i + 1) + ' touché trop tôt : la guirlande s\'est emmêlée. Recommence cette guirlande.', i);
+        return;
+      }
+    }
+  }
+  drawGarland();
+}
+
+function garlandUp(){
+  if(!garland || !garland.active || !garland.drawing) return;
+  garlandFail('✘ Le doigt s\'est levé : la guirlande est tombée. Recommence cette guirlande.');
+}
+
+garlandCv.c.addEventListener('pointerdown', garlandDown);
+garlandCv.c.addEventListener('pointermove', garlandMove);
+garlandCv.c.addEventListener('pointerup', garlandUp);
+garlandCv.c.addEventListener('pointercancel', garlandUp);
+
+function garlandTick(now){
+  if(!garland || !garland.active || !garland.drawing) return;
+  const limit = GARLAND_TIME[garland.round] * 1000;
+  const left = Math.max(0, limit - (now - garland.start));
+  document.getElementById('garlandLeft').textContent = (left / 1000).toFixed(1) + ' s';
+  document.getElementById('garlandTime').style.width = (left / limit * 100) + '%';
+  if(left <= 0){ garlandFail('✘ Trop lent : la guirlande a glissé de ses crochets. Recommence cette guirlande.'); return; }
+  garlandRaf = requestAnimationFrame(garlandTick);
+}
+
+function garlandDone(){
+  garland.active = false;
+  garland.drawing = false;
+  cancelAnimationFrame(garlandRaf);
+  drawGarland();
+  const fb = document.getElementById('feedback2');
+  if(garland.round === 0){
+    fb.textContent = '✔ Première guirlande accrochée. Encore une, plus longue.';
+    fb.className = 'feedback ok';
+    garland.round = 1;
+    const btn = document.getElementById('garlandStartBtn');
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Sortir la deuxième guirlande';
+  } else {
+    fb.textContent = '✔ Les deux guirlandes sont accrochées. ' + LUTYN.crewName() + ' les allume : LUTYN enregistre une hausse de 18 % de sa luminosité intérieure, et d\'autre chose qu\'elle n\'arrive pas à mesurer. Fragment récupéré : 18';
+    fb.className = 'feedback ok';
+    document.getElementById('step2').classList.add('done');
+    LUTYN.revealStep('step3');
+    LUTYN.scrollToEl('step3');
+  }
+}
+
+// ─── Épreuve 3 : le dossier protégé (trois anneaux) ─────────
+const RING_R = [118, 88, 58];
+const RING_SPEED = IS_TOUCH ? [100, -140, 180] : [120, -165, 215];   // °/s (négatif = sens inverse)
+const RING_TOL = IS_TOUCH ? 15 : 12;                                   // ° de tolérance de part et d'autre du repère
+const RING_NOTCH = 26;                                                 // ° d'ouverture de l'encoche dessinée
+const RING_MAX_MISS = 3;
+let rings = null, ringRaf = null;
+
+function arcPath(r, deg){
+  const a = deg / 2 * Math.PI / 180;
+  const x1 = 150 - r * Math.sin(a), y1 = 150 - r * Math.cos(a);
+  const x2 = 150 + r * Math.sin(a), y2 = y1;
+  return `M${x1.toFixed(1)},${y1.toFixed(1)} A${r},${r} 0 0 1 ${x2.toFixed(1)},${y2.toFixed(1)}`;
+}
+
+function buildRings(){
+  const svg = document.getElementById('rings');
+  let s = '';
+  RING_R.forEach((r, i) => {
+    s += `<g class="ring" id="ring${i}"><g id="ringRot${i}"><circle cx="150" cy="150" r="${r}" class="ring-base"/><path d="${arcPath(r, RING_NOTCH)}" class="ring-notch"/></g></g>`;
+  });
+  s += `<line x1="150" y1="14" x2="150" y2="104" class="ring-marker"/>`;
+  s += `<path d="M143,4 L157,4 L150,14 Z" class="ring-marker-tip"/>`;
+  s += `<circle cx="150" cy="150" r="40" class="ring-core"/>`;
+  s += `<text x="150" y="146" class="ring-core-text">DOSSIER</text><text x="150" y="160" class="ring-core-text">PROTÉGÉ</text>`;
+  svg.innerHTML = s;
+}
+
+function drawRings(){
+  RING_R.forEach((_, i) => {
+    const g = document.getElementById('ringRot' + i);
+    const a = rings ? rings.ang[i] : [40, 200, 300][i];
+    g.setAttribute('transform', `rotate(${a.toFixed(2)} 150 150)`);
+    const ring = document.getElementById('ring' + i);
+    ring.classList.toggle('open', !!(rings && i < rings.cur));
+    g.classList.toggle('idle', !!(rings && rings.running && i > rings.cur));
+  });
+}
+
+function startRings(){
+  cancelAnimationFrame(ringRaf);
+  buildRings();
+  rings = { ang: [40 + Math.random() * 60, 160 + Math.random() * 60, 260 + Math.random() * 60], cur: 0, miss: 0, last: performance.now(), running: true };
+  document.getElementById('ringCount').textContent = '0';
+  document.getElementById('ringMiss').textContent = '0';
+  document.getElementById('ringStartBtn').style.display = 'none';
+  document.getElementById('ringTapBtn').style.display = 'inline-block';
+  document.getElementById('feedback3').textContent = '';
+  drawRings();
+  ringRaf = requestAnimationFrame(ringTick);
+}
+
+function ringTick(now){
+  if(!rings || !rings.running) return;
+  const s = Math.min(60, now - rings.last) / 1000;
+  rings.last = now;
+  for(let i = rings.cur; i < RING_R.length; i++){
+    rings.ang[i] = ((rings.ang[i] + RING_SPEED[i] * s) % 360 + 360) % 360;
+  }
+  drawRings();
+  ringRaf = requestAnimationFrame(ringTick);
+}
+
+function tapRing(e){
+  if(e) e.preventDefault();
+  if(!rings || !rings.running) return;
+  const i = rings.cur;
+  const a = rings.ang[i];
+  const off = Math.min(a, 360 - a);
+  const fb = document.getElementById('feedback3');
+  if(off <= RING_TOL){
+    rings.ang[i] = 0;
+    rings.cur++;
+    document.getElementById('ringCount').textContent = rings.cur;
+    drawRings();
+    if(rings.cur === RING_R.length){
+      rings.running = false;
+      cancelAnimationFrame(ringRaf);
+      document.getElementById('ringTapBtn').style.display = 'none';
+      fb.textContent = '✔ Trois anneaux ouverts. Commande humaine reconnue : le dossier se déverrouille. Fragment récupéré : SOUVENIRS';
+      fb.className = 'feedback ok';
+      document.getElementById('step3').classList.add('done');
+      document.getElementById('archives').classList.add('visible');
+      showFinal();
+      LUTYN.scrollToEl('archives');
+    } else {
+      fb.textContent = '✔ Anneau ' + rings.cur + ' ouvert.';
+      fb.className = 'feedback ok';
+    }
+  } else {
+    rings.miss++;
+    document.getElementById('ringMiss').textContent = rings.miss;
+    const ring = document.getElementById('ring' + i);
+    ring.classList.add('miss');
+    setTimeout(() => ring.classList.remove('miss'), 250);
+    if(rings.miss >= RING_MAX_MISS){
+      rings.running = false;
+      cancelAnimationFrame(ringRaf);
+      rings.cur = 0;
+      drawRings();
+      document.getElementById('ringTapBtn').style.display = 'none';
+      fb.textContent = '✘ Trois ratés : les anneaux se referment tous. LUTYN a vraiment bien protégé ce dossier. Recommence.';
+      fb.className = 'feedback err';
+      const btn = document.getElementById('ringStartBtn');
+      btn.style.display = 'inline-block';
+      btn.textContent = 'Réactiver les anneaux';
+    } else {
+      fb.textContent = '✘ L\'encoche n\'était pas sous le repère.';
+      fb.className = 'feedback err';
+    }
+  }
+}
+document.getElementById('rings').addEventListener('pointerdown', tapRing);
+document.getElementById('ringTapBtn').addEventListener('pointerdown', tapRing);
+document.addEventListener('keydown', e => {
+  if(e.code === 'Space' && rings && rings.running){ tapRing(e); }
+});
+buildRings();
+drawRings();
+
+// ─── Assemblage final + photo de l'année 2 ──────────────────
+function showFinal(){
+  document.getElementById('fragments').innerHTML =
+    '<span class="fragment">BOULES</span><span class="fragment">18</span><span class="fragment">SOUVENIRS</span>';
+  document.getElementById('finalBlock').classList.add('visible');
+}
+
+function checkFinal(){
+  const val = document.getElementById('inputFinal').value.trim().toUpperCase().replace(/[\s-]/g,'');
+  const fb = document.getElementById('feedbackFinal');
+  if(val === 'BOULES18SOUVENIRS'){
+    fb.textContent = '✔ Code accepté.';
+    fb.className = 'feedback ok';
+    document.getElementById('photoFrame').classList.add('visible');
+    LUTYN.renderShipFestive(2, SHIP_CAPTION_END);
+    document.getElementById('codeReveal').classList.add('visible');
+    LUTYN.scrollToEl('photoFrame');
+  } else {
+    fb.textContent = '✘ Code refusé. Relis les trois fragments ci-dessus.';
+    fb.className = 'feedback err';
+  }
+}
+
+// Mode « Relire l'histoire » (jour déjà terminé) : la deuxième photo est accrochée
+window.lutynReviewExtras = () => {
+  document.getElementById('archives').classList.add('visible');
+  LUTYN.renderShipFestive(2, SHIP_CAPTION_END);
+};
+
+function resetAll(){
+  if(catchState) catchState.running = false;
+  cancelAnimationFrame(catchRaf);
+  catchState = null;
+  drawCatch();
+  document.getElementById('catchCount').textContent = '0';
+  document.getElementById('catchDrop').textContent = '0';
+  document.getElementById('catchStartBtn').style.display = 'inline-block';
+  document.getElementById('catchStartBtn').textContent = 'Ouvrir la soute';
+  document.getElementById('feedback1').textContent = '';
+  document.getElementById('step1').classList.remove('done');
+
+  document.getElementById('step2').classList.remove('visible','done');
+  cancelAnimationFrame(garlandRaf);
+  garland = null;
+  drawGarland();
+  document.getElementById('garlandRound').textContent = '1';
+  document.getElementById('garlandLeft').textContent = '–';
+  document.getElementById('garlandTime').style.width = '100%';
+  document.getElementById('garlandStartBtn').style.display = 'inline-block';
+  document.getElementById('garlandStartBtn').textContent = 'Sortir la guirlande';
+  document.getElementById('feedback2').textContent = '';
+
+  document.getElementById('step3').classList.remove('visible','done');
+  if(rings) rings.running = false;
+  cancelAnimationFrame(ringRaf);
+  rings = null;
+  buildRings();
+  drawRings();
+  document.getElementById('ringCount').textContent = '0';
+  document.getElementById('ringMiss').textContent = '0';
+  document.getElementById('ringStartBtn').style.display = 'inline-block';
+  document.getElementById('ringStartBtn').textContent = 'Activer les anneaux';
+  document.getElementById('ringTapBtn').style.display = 'none';
+  document.getElementById('feedback3').textContent = '';
+  document.getElementById('archives').classList.remove('visible');
+
+  document.getElementById('finalBlock').classList.remove('visible');
+  document.getElementById('feedbackFinal').textContent = '';
+  document.getElementById('inputFinal').value = '';
+  document.getElementById('photoFrame').classList.remove('visible');
+  document.getElementById('codeReveal').classList.remove('visible');
+  LUTYN.renderShipFestive(1, SHIP_CAPTION_START);
+}
+</script>
+
+</body>
+</html>

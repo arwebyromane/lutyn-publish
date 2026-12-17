@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LUTYN — Jour 24</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/lutyn-shared.css">
+<style>
+  /* ─ styles propres au Jour 24 (Acte III) ─ */
+  .hud-line{ display:flex; justify-content:space-between; font-size:12px; color:var(--dim); margin-bottom:6px; gap:8px; }
+  .hud-line b{ color:var(--or-bright); }
+  .play-canvas{ display:block; width:100%; max-width:420px; margin:0 auto 10px; background:#030504; border:1px solid var(--sapin); border-radius:6px; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+  .pad{ display:grid; grid-template-columns:repeat(3, 56px); grid-template-rows:repeat(2, 46px); gap:6px; justify-content:center; margin-bottom:10px; }
+  .pad button{ font-family:var(--font-mono); font-weight:700; font-size:18px; border-radius:6px; border:1px solid var(--or); background:rgba(201,162,39,.12); color:var(--or-bright); cursor:pointer; touch-action:manipulation; }
+  .pad button:disabled{ opacity:.35; }
+  .pad .up{ grid-column:2; grid-row:1; } .pad .left{ grid-column:1; grid-row:2; } .pad .down{ grid-column:2; grid-row:2; } .pad .right{ grid-column:3; grid-row:2; }
+
+  .reveal{ display:none; margin-top:14px; padding:14px 16px; border:1.5px solid var(--or-bright); border-radius:6px; background:rgba(201,162,39,.08); font-size:13px; color:var(--creme); line-height:1.7; text-align:justify; }
+  .reveal.visible{ display:block; }
+  .reveal b{ color:var(--or-bright); }
+</style>
+</head>
+<body>
+
+<div class="snow" id="snow"></div>
+
+<div class="terminal">
+  <div class="titlebar">
+    <span class="dot r"></span><span class="dot o"></span><span class="dot"></span>
+    LUTYN-OS // LIEN DE DONNÉES → COMMANDANT // SESSION 24
+  </div>
+
+  <div class="content">
+    <div class="wordmark">LUTYN</div>
+    <div class="subtitle">Journal de bord — Jour 24</div>
+    <div class="act-tag">ACTE III — RÉVEILLON EN ORBITE</div>
+
+    <div class="narrative"><div class="voice-label">📓 Journal de LUTYN</div>La Terre remplit toutes mes caméras. La descente est prévue demain matin. Ce soir, c'est le réveillon : <span class="yname"></span> a fait une bûche avec ce qu'elle a trouvé dans la cuisine. Il reste à rejoindre l'orbite de descente, de l'autre côté de la ceinture de satellites.</div>
+
+    <div class="mission">
+      <strong>🎯 ORDRE DE MISSION</strong> — <span id="missionText"></span>
+    </div>
+
+    <div class="festive-ship" id="festiveShip"></div>
+
+    <div class="start-container" id="startContainer">
+      <button class="start-btn" onclick="LUTYN.startMission()">▶ Démarrer la mission du jour</button>
+    </div>
+
+    <!-- ÉPREUVE 1 : LA CEINTURE DE SATELLITES -->
+    <div class="step" id="step1">
+      <div class="step-label">Épreuve 1 / 3</div>
+      <div class="step-title">La ceinture de satellites</div>
+      <div class="instructions">Six couloirs de satellites séparent le vaisseau de l'orbite de descente. Touche l'écran (ou la flèche ▲ du clavier) pour monter d'un couloir. Attends que la voie soit libre : un satellite touché, et le vaisseau repart d'en bas. Trois collisions, et il faut recommencer.</div>
+      <div class="hud-line"><span>Couloir : <b id="frogRow">0</b> / 6</span><span>Collisions : <b id="frogHits">0</b> / 3</span></div>
+      <canvas class="play-canvas" id="frogCanvas"></canvas>
+      <div class="row center"><button class="validate-btn" id="frogStartBtn" onclick="startFrog()">Approcher la ceinture</button></div>
+      <div class="feedback" id="feedback1"></div>
+    </div>
+
+    <!-- ÉPREUVE 2 : LE PARTAGE -->
+    <div class="step" id="step2">
+      <div class="step-label">Épreuve 2 / 3</div>
+      <div class="step-title">Le partage</div>
+      <div class="instructions">LUTYN coupe avec le bras de manutention, qui passe et repasse au-dessus du gâteau. Touche l'écran pour trancher. Les parts doivent être égales, à l'œil : trois parts de bûche (une pour <span class="yname"></span>, une pour toi, gardée pour demain, une pour LUTYN, par politesse), puis quatre parts de pain d'épices.</div>
+      <div class="hud-line"><span>Gâteau <b id="cutRound">1</b> / 2</span><span>Coupes : <b id="cutCount">0</b> / <span id="cutNeed">2</span></span></div>
+      <canvas class="play-canvas" id="cutCanvas"></canvas>
+      <div class="row center"><button class="validate-btn" id="cutStartBtn" onclick="startCut()">Servir la bûche</button></div>
+      <div class="feedback" id="feedback2"></div>
+    </div>
+
+    <!-- ÉPREUVE 3 : LA CAPSULE -->
+    <div class="step" id="step3">
+      <div class="step-label">Épreuve 3 / 3</div>
+      <div class="step-title">La capsule scellée</div>
+      <div class="instructions"><span class="yname"></span> a écrit un message et l'a glissé dans une capsule. Pour la sceller, la bille du verrou doit atteindre l'encoche dorée. La bille glisse jusqu'au prochain obstacle et ne s'arrête jamais en route. Glisse le doigt sur le verrou, ou utilise les flèches. Deux verrous, avec un nombre de coups limité.</div>
+      <div class="hud-line"><span>Verrou <b id="iceRound">1</b> / 2</span><span>Coups : <b id="iceMoves">0</b> / <span id="iceMax">–</span></span></div>
+      <canvas class="play-canvas" id="iceCanvas"></canvas>
+      <div class="pad">
+        <button class="up" data-dir="0" disabled>▲</button>
+        <button class="left" data-dir="3" disabled>◀</button>
+        <button class="down" data-dir="2" disabled>▼</button>
+        <button class="right" data-dir="1" disabled>▶</button>
+      </div>
+      <div class="row center"><button class="validate-btn" id="iceStartBtn" onclick="startIce()">Prendre la capsule</button></div>
+      <div class="feedback" id="feedback3"></div>
+      <div class="reveal" id="sealStory"><div class="voice-label">📓 Journal de LUTYN</div>La capsule est scellée. J'ai demandé à <span class="yname"></span> pour qui était le message. Elle a répondu : <b>« Pour demain. »</b> Puis elle l'a rangée à côté du grelot.</div>
+    </div>
+
+    <!-- ASSEMBLAGE FINAL -->
+    <div class="final" id="finalBlock">
+      <div class="step-label">Assemblage</div>
+      <div class="step-title">Fragments récupérés</div>
+      <div class="instructions">Colle les 3 fragments bout à bout, sans espace ni tiret, et saisis le tout.</div>
+      <div class="fragments" id="fragments"></div>
+      <div class="row">
+        <input type="text" id="inputFinal" placeholder="code complet, sans espaces" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+        <button class="validate-btn" onclick="checkFinal()">Valider</button>
+      </div>
+      <div class="feedback" id="feedbackFinal"></div>
+
+      <div class="photo-frame" id="photoFrame">
+        <div><img data-photo="images/photo-jour24" alt="Année 8"></div>
+        <div class="photo-fallback">📷 Emplacement réservé à une photo — place un fichier nommé <strong style="color:var(--or-bright);">photo-jour24</strong> (.PNG ou .jpg) dans le dossier images.</div>
+        <div class="photo-caption">Boîte à souvenirs — Année 8.</div>
+        <div class="lutyn-reaction"><div class="voice-label">📓 Journal de LUTYN</div><span class="yname"></span> accroche la huitième photo. Il ne reste qu'un crochet libre. Elle garde la dernière photo pour demain.</div>
+      </div>
+    </div>
+
+    <div class="code-reveal" id="codeReveal">
+      <div class="label">Code de déverrouillage — Jour 25</div>
+      <div class="code">ORBITE-24-SCEAU</div>
+      <div class="hint">📓 En orbite, bûche partagée, capsule scellée. Commandant, demain, nous descendons. — LUTYN</div>
+      <div class="index-return"><a class="index-btn" href="index.html#jour25">↩ Retour à l'index</a></div>
+    </div>
+  </div>
+
+  <div class="footer-bar">
+    <span class="day-tag">24 / 25</span>
+    <button class="reset-btn" onclick="resetAll()">↺ Réinitialiser</button>
+  </div>
+</div>
+
+<script src="js/lutyn-shared.js"></script>
+<script>
+LUTYN.initSnow();
+// Acte III — Jour 24 : sept photos accrochées au départ, la huitième après le code final
+const SHIP_CAPTION_START = 'Sept photos accrochées : années 1 à 7. En orbite autour de la Terre.';
+const SHIP_CAPTION_END = 'Huitième photo accrochée : année 8. Plus qu\'un crochet libre.';
+LUTYN.renderShipFestive(7, SHIP_CAPTION_START, { grelot: true });
+LUTYN.typeMission(`Dernière nuit dans l'espace : fais traverser la ceinture de satellites au vaisseau, aide LUTYN à partager le réveillon, puis scelle la capsule de ${LUTYN.crewName()}. Au bout : un code.`);
+
+const IS_TOUCH = window.matchMedia('(pointer: coarse)').matches;
+
+function setupCanvas(id, W, H){
+  const c = document.getElementById(id);
+  const dpr = Math.max(1, window.devicePixelRatio || 1);
+  c.width = W * dpr; c.height = H * dpr;
+  c.style.aspectRatio = W + ' / ' + H;
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { c, ctx, W, H };
+}
+function toLogical(cv, e){
+  const r = cv.c.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width * cv.W, y: (e.clientY - r.top) / r.height * cv.H };
+}
+
+// ─── Épreuve 1 : la ceinture de satellites ──────────────────
+const FR_LANES = 6, FR_ROW_H = 44, FR_W = 320;
+const FR_SHIP_W = IS_TOUCH ? 16 : 18;     // demi-largeur de collision du vaisseau
+const FR_MAX_HITS = 3;
+const FR_H = (FR_LANES + 2) * FR_ROW_H;
+const FR_CYCLE = FR_W + 200;               // longueur du tour d'un couloir (les satellites gardent leurs écarts)
+const frCv = setupCanvas('frogCanvas', FR_W, FR_H);
+let fr = null, frRaf = null;
+
+function frBuildLanes(){
+  const lanes = [];
+  for(let i = 0; i < FR_LANES; i++){
+    const dir = i % 2 ? -1 : 1;
+    const speed = (55 + i * 11 + Math.random() * 15) * dir;
+    const sats = [];
+    const x = -60 + Math.random() * 80;
+    const count = 2 + (i % 3 === 2 ? 1 : 0);
+    const spacing = FR_CYCLE / count;
+    for(let k = 0; k < count; k++){
+      const w = 44 + Math.random() * 22;
+      sats.push({ x: x + k * spacing, w });
+    }
+    lanes.push({ speed, sats });
+  }
+  return lanes;
+}
+
+function frRowY(row){ return FR_H - (row + 1) * FR_ROW_H; }   // row 0 = départ, 1..6 = couloirs, 7 = orbite
+
+function drawFrog(){
+  const { ctx, W, H } = frCv;
+  ctx.fillStyle = '#030504'; ctx.fillRect(0, 0, W, H);
+  // orbite de descente (haut) et zone de départ (bas)
+  ctx.fillStyle = 'rgba(90,169,230,.12)'; ctx.fillRect(0, 0, W, FR_ROW_H);
+  ctx.fillStyle = '#5aa9e6'; ctx.font = '10px JetBrains Mono, monospace'; ctx.textAlign = 'center';
+  ctx.fillText('ORBITE DE DESCENTE', W / 2, FR_ROW_H / 2 + 4);
+  ctx.fillStyle = 'rgba(31,77,58,.25)'; ctx.fillRect(0, H - FR_ROW_H, W, FR_ROW_H);
+  ctx.strokeStyle = 'rgba(111,143,124,.25)'; ctx.lineWidth = 1; ctx.setLineDash([4, 6]);
+  for(let r = 1; r <= FR_LANES + 1; r++){ const y = frRowY(r) + FR_ROW_H; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  ctx.setLineDash([]);
+  const lanes = fr ? fr.lanes : null;
+  if(lanes){
+    lanes.forEach((ln, i) => {
+      const y = frRowY(i + 1) + FR_ROW_H / 2;
+      ln.sats.forEach(s => {
+        ctx.fillStyle = '#2a3a31'; ctx.strokeStyle = '#6f8f7c'; ctx.lineWidth = 1.2;
+        ctx.fillRect(s.x + s.w * 0.3, y - 8, s.w * 0.4, 16); ctx.strokeRect(s.x + s.w * 0.3, y - 8, s.w * 0.4, 16);
+        ctx.fillStyle = 'rgba(90,169,230,.55)';
+        ctx.fillRect(s.x, y - 5, s.w * 0.28, 10); ctx.fillRect(s.x + s.w * 0.72, y - 5, s.w * 0.28, 10);
+      });
+    });
+  }
+  // vaisseau
+  const row = fr ? fr.row : 0;
+  const sy = frRowY(row) + FR_ROW_H / 2;
+  ctx.fillStyle = fr && fr.flash > 0 ? '#c1443c' : '#f2e8d5';
+  ctx.beginPath(); ctx.moveTo(W / 2, sy - 12); ctx.lineTo(W / 2 + 11, sy + 10); ctx.lineTo(W / 2, sy + 5); ctx.lineTo(W / 2 - 11, sy + 10); ctx.closePath(); ctx.fill();
+}
+
+function startFrog(){
+  cancelAnimationFrame(frRaf);
+  fr = { lanes: frBuildLanes(), row: 0, hits: 0, flash: 0, last: performance.now(), running: true };
+  document.getElementById('frogRow').textContent = '0';
+  document.getElementById('frogHits').textContent = '0';
+  document.getElementById('frogStartBtn').style.display = 'none';
+  document.getElementById('feedback1').textContent = '';
+  frRaf = requestAnimationFrame(frTick);
+}
+
+function frCollide(){
+  if(fr.row < 1 || fr.row > FR_LANES) return false;
+  const ln = fr.lanes[fr.row - 1], cx = FR_W / 2;
+  return ln.sats.some(s => cx + FR_SHIP_W > s.x + 3 && cx - FR_SHIP_W < s.x + s.w - 3);
+}
+
+function frTick(now){
+  if(!fr || !fr.running) return;
+  const dt = Math.min(60, now - fr.last) / 1000;
+  fr.last = now;
+  fr.flash = Math.max(0, fr.flash - dt * 2);
+  fr.lanes.forEach(ln => ln.sats.forEach(s => {
+    s.x += ln.speed * dt;
+    if(ln.speed > 0 && s.x > FR_W + 100) s.x -= FR_CYCLE;
+    if(ln.speed < 0 && s.x < -100) s.x += FR_CYCLE;
+  }));
+  if(frCollide()) frHit();
+  drawFrog();
+  if(fr.running) frRaf = requestAnimationFrame(frTick);
+}
+
+function frHit(){
+  fr.hits++;
+  fr.flash = 0.8;
+  fr.row = 0;
+  document.getElementById('frogHits').textContent = fr.hits;
+  document.getElementById('frogRow').textContent = '0';
+  const fb = document.getElementById('feedback1');
+  if(fr.hits >= FR_MAX_HITS){
+    fr.running = false;
+    cancelAnimationFrame(frRaf);
+    drawFrog();
+    fb.textContent = '✘ Trois collisions : LUTYN recule pour vérifier sa coque. Recommence.';
+    fb.className = 'feedback err';
+    const btn = document.getElementById('frogStartBtn');
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Recommencer';
+    return;
+  }
+  fb.textContent = '✘ Satellite touché ! Retour au départ.';
+  fb.className = 'feedback err';
+}
+
+function frUp(){
+  if(!fr || !fr.running) return;
+  fr.row++;
+  document.getElementById('frogRow').textContent = Math.min(fr.row, FR_LANES);
+  if(fr.row > FR_LANES){
+    fr.running = false;
+    cancelAnimationFrame(frRaf);
+    drawFrog();
+    const fb = document.getElementById('feedback1');
+    fb.textContent = '✔ Ceinture traversée : le vaisseau est sur l\'orbite de descente. Fragment récupéré : ORBITE';
+    fb.className = 'feedback ok';
+    document.getElementById('step1').classList.add('done');
+    LUTYN.revealStep('step2');
+    LUTYN.scrollToEl('step2');
+    return;
+  }
+  if(frCollide()) frHit();
+}
+frCv.c.addEventListener('pointerdown', e => { e.preventDefault(); frUp(); });
+document.addEventListener('keydown', e => {
+  if(fr && fr.running && (e.key === 'ArrowUp' || e.key === ' ')){ e.preventDefault(); frUp(); }
+});
+drawFrog();
+
+// ─── Épreuve 2 : le partage (parts égales) ──────────────────
+const CUT_ROUNDS = [
+  { parts: 3, name: 'bûche', speed: IS_TOUCH ? 150 : 175, color: '#5b3a24', top: '#f2e8d5' },
+  { parts: 4, name: 'pain d\'épices', speed: IS_TOUCH ? 175 : 200, color: '#a8692e', top: '#e3c04f' }
+];
+const CUT_TOL = IS_TOUCH ? 0.13 : 0.10;    // écart max d'une part par rapport à la part idéale (en proportion)
+const CUT_X0 = 30, CUT_X1 = 330;
+const cutCv = setupCanvas('cutCanvas', 360, 200);
+let cut = null, cutRaf = null, cutRound = 0;
+
+function drawCut(){
+  const { ctx, W, H } = cutCv;
+  ctx.fillStyle = '#030504'; ctx.fillRect(0, 0, W, H);
+  const R = CUT_ROUNDS[cutRound];
+  // assiette
+  ctx.fillStyle = 'rgba(242,232,213,.08)'; ctx.fillRect(16, 150, W - 32, 10);
+  // gâteau
+  const y = 100, h = 48;
+  ctx.fillStyle = R.color; ctx.fillRect(CUT_X0, y, CUT_X1 - CUT_X0, h);
+  ctx.fillStyle = R.top; ctx.fillRect(CUT_X0, y - 6, CUT_X1 - CUT_X0, 8);
+  if(cutRound === 0){
+    ctx.strokeStyle = 'rgba(242,232,213,.25)'; ctx.lineWidth = 1;
+    for(let x = CUT_X0 + 12; x < CUT_X1; x += 22){ ctx.beginPath(); ctx.moveTo(x, y + 6); ctx.lineTo(x + 8, y + h - 4); ctx.stroke(); }
+  } else {
+    ctx.fillStyle = 'rgba(242,232,213,.5)';
+    for(let x = CUT_X0 + 18; x < CUT_X1; x += 36){ ctx.beginPath(); ctx.arc(x, y + h / 2, 4, 0, Math.PI * 2); ctx.fill(); }
+  }
+  if(!cut) return;
+  // coupes faites
+  ctx.strokeStyle = '#030504'; ctx.lineWidth = 3;
+  cut.cuts.forEach(x => { ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x, y + h + 2); ctx.stroke(); });
+  if(cut.result){
+    const edges = [CUT_X0, ...cut.cuts.slice().sort((a, b) => a - b), CUT_X1];
+    ctx.font = '10px JetBrains Mono, monospace'; ctx.textAlign = 'center';
+    for(let i = 0; i < edges.length - 1; i++){
+      const len = edges[i + 1] - edges[i];
+      ctx.fillStyle = Math.abs(len / cut.ideal - 1) <= CUT_TOL ? '#7fd3a4' : '#c1443c';
+      ctx.fillText(Math.round(len / (CUT_X1 - CUT_X0) * 100) + ' %', (edges[i] + edges[i + 1]) / 2, y + h + 22);
+    }
+  }
+  // bras de manutention
+  if(cut.running){
+    ctx.strokeStyle = '#6f8f7c'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(cut.x, 0); ctx.lineTo(cut.x, 40); ctx.stroke();
+    ctx.fillStyle = '#c9d6cf';
+    ctx.beginPath(); ctx.moveTo(cut.x - 7, 40); ctx.lineTo(cut.x + 7, 40); ctx.lineTo(cut.x + 1, 82); ctx.lineTo(cut.x - 1, 82); ctx.closePath(); ctx.fill();
+  }
+}
+
+function startCut(){
+  cancelAnimationFrame(cutRaf);
+  const R = CUT_ROUNDS[cutRound];
+  cut = { cuts: [], x: CUT_X0, v: R.speed, ideal: (CUT_X1 - CUT_X0) / R.parts, result: false, last: performance.now(), running: true };
+  document.getElementById('cutRound').textContent = cutRound + 1;
+  document.getElementById('cutCount').textContent = '0';
+  document.getElementById('cutNeed').textContent = R.parts - 1;
+  document.getElementById('cutStartBtn').style.display = 'none';
+  document.getElementById('feedback2').textContent = '';
+  cutRaf = requestAnimationFrame(cutTick);
+}
+
+function cutTick(now){
+  if(!cut || !cut.running) return;
+  const dt = Math.min(60, now - cut.last) / 1000;
+  cut.last = now;
+  cut.x += cut.v * dt;
+  if(cut.x > CUT_X1 - 4){ cut.x = CUT_X1 - 4; cut.v = -Math.abs(cut.v); }
+  if(cut.x < CUT_X0 + 4){ cut.x = CUT_X0 + 4; cut.v = Math.abs(cut.v); }
+  drawCut();
+  cutRaf = requestAnimationFrame(cutTick);
+}
+
+function cutTap(){
+  if(!cut || !cut.running) return;
+  const R = CUT_ROUNDS[cutRound];
+  cut.cuts.push(cut.x);
+  document.getElementById('cutCount').textContent = cut.cuts.length;
+  if(cut.cuts.length < R.parts - 1) return;
+  cut.running = false;
+  cancelAnimationFrame(cutRaf);
+  cut.result = true;
+  drawCut();
+  const edges = [CUT_X0, ...cut.cuts.slice().sort((a, b) => a - b), CUT_X1];
+  let fair = true;
+  for(let i = 0; i < edges.length - 1; i++){ if(Math.abs((edges[i + 1] - edges[i]) / cut.ideal - 1) > CUT_TOL) fair = false; }
+  const fb = document.getElementById('feedback2');
+  const btn = document.getElementById('cutStartBtn');
+  if(!fair){
+    fb.textContent = cutRound === 0
+      ? '✘ Parts inégales. ' + LUTYN.crewName() + ' rit et en sort une autre du frigo : « J\'en avais fait deux. Au cas où. »'
+      : '✘ Parts inégales. Heureusement, il reste du pain d\'épices. Recommence.';
+    fb.className = 'feedback err';
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Nouveau gâteau';
+    return;
+  }
+  if(cutRound === 0){
+    cutRound = 1;
+    fb.textContent = '✔ Trois parts égales. Il reste le pain d\'épices : une part de plus, pour le grelot.';
+    fb.className = 'feedback ok';
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Servir le pain d\'épices';
+  } else {
+    fb.textContent = '✔ Parts parfaitement égales. Personne ne pourra se plaindre. Fragment récupéré : 24';
+    fb.className = 'feedback ok';
+    document.getElementById('step2').classList.add('done');
+    LUTYN.revealStep('step3');
+    LUTYN.scrollToEl('step3');
+  }
+}
+cutCv.c.addEventListener('pointerdown', e => { e.preventDefault(); cutTap(); });
+document.addEventListener('keydown', e => { if(e.key === ' ' && cut && cut.running){ e.preventDefault(); cutTap(); } });
+drawCut();
+
+// ─── Épreuve 3 : la capsule (bille glissante) ───────────────
+// 0 haut, 1 droite, 2 bas, 3 gauche
+const DIRS = [[-1, 0], [0, 1], [1, 0], [0, -1]];
+const ICE_ROUNDS = [{ n: 6, blocks: 7, minMoves: 4, maxMoves: 6, extra: 2 }, { n: 7, blocks: 10, minMoves: 5, maxMoves: 8, extra: 2 }];
+const iceCv = setupCanvas('iceCanvas', 300, 300);
+let ice = null, iceRaf = null, iceRound = 0;
+
+function iceSlide(grid, n, r, c, d, goal){
+  const [dr, dc] = DIRS[d];
+  while(true){
+    const nr = r + dr, nc = c + dc;
+    if(nr < 0 || nc < 0 || nr >= n || nc >= n || grid[nr][nc]) break;
+    r = nr; c = nc;
+    if(r === goal[0] && c === goal[1]) break;      // l'encoche attrape la bille
+  }
+  return [r, c];
+}
+
+function iceSolve(grid, n, start, goal){
+  const key = (r, c) => r * n + c;
+  const seen = new Map([[key(...start), 0]]);
+  const q = [start];
+  while(q.length){
+    const [r, c] = q.shift();
+    const dist = seen.get(key(r, c));
+    if(r === goal[0] && c === goal[1]) return dist;
+    for(let d = 0; d < 4; d++){
+      const [nr, nc] = iceSlide(grid, n, r, c, d, goal);
+      if(!seen.has(key(nr, nc))){ seen.set(key(nr, nc), dist + 1); q.push([nr, nc]); }
+    }
+  }
+  return -1;
+}
+
+function iceBuild(R){
+  for(let tries = 0; tries < 20000; tries++){
+    if(tries === 10000) R = { ...R, minMoves: R.minMoves - 1 };   // filet de sécurité
+    const n = R.n;
+    const grid = Array.from({ length: n }, () => Array(n).fill(0));
+    const cells = [];
+    for(let r = 0; r < n; r++) for(let c = 0; c < n; c++) cells.push([r, c]);
+    cells.sort(() => Math.random() - 0.5);
+    for(let k = 0; k < R.blocks; k++){ const [r, c] = cells[k]; grid[r][c] = 1; }
+    const start = cells[R.blocks], goal = cells[R.blocks + 1];
+    const m = iceSolve(grid, n, start, goal);
+    if(m >= R.minMoves && m <= R.maxMoves) return { grid, start, goal, min: m };
+  }
+  return null;
+}
+
+function iceGeom(){
+  const n = ice ? ice.n : 6;
+  const size = Math.floor(260 / n);
+  return { n, size, ox: (300 - size * n) / 2, oy: (300 - size * n) / 2 };
+}
+
+function drawIce(){
+  const { ctx, W, H } = iceCv;
+  ctx.fillStyle = '#030504'; ctx.fillRect(0, 0, W, H);
+  if(!ice){
+    ctx.strokeStyle = '#1f4d3a'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(150, 150, 110, 0, Math.PI * 2); ctx.stroke();
+    return;
+  }
+  const { n, size, ox, oy } = iceGeom();
+  ctx.fillStyle = '#0b1410'; ctx.fillRect(ox, oy, size * n, size * n);
+  ctx.strokeStyle = '#6f8f7c'; ctx.lineWidth = 2; ctx.strokeRect(ox - 1, oy - 1, size * n + 2, size * n + 2);
+  ctx.strokeStyle = 'rgba(111,143,124,.15)'; ctx.lineWidth = 1;
+  for(let i = 1; i < n; i++){
+    ctx.beginPath(); ctx.moveTo(ox + i * size, oy); ctx.lineTo(ox + i * size, oy + n * size); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ox, oy + i * size); ctx.lineTo(ox + n * size, oy + i * size); ctx.stroke();
+  }
+  for(let r = 0; r < n; r++) for(let c = 0; c < n; c++){
+    if(ice.grid[r][c]){ ctx.fillStyle = '#2a3a31'; ctx.fillRect(ox + c * size + 3, oy + r * size + 3, size - 6, size - 6); ctx.strokeStyle = '#6f8f7c'; ctx.strokeRect(ox + c * size + 3.5, oy + r * size + 3.5, size - 7, size - 7); }
+  }
+  const [gr, gc] = ice.goal;
+  ctx.strokeStyle = '#e3c04f'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(ox + gc * size + size / 2, oy + gr * size + size / 2, size * 0.3, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = ice.won ? '#e3c04f' : '#5aa9e6';
+  ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 8;
+  ctx.beginPath(); ctx.arc(ice.px, ice.py, size * 0.26, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
+}
+
+function iceCellCenter(r, c){ const { size, ox, oy } = iceGeom(); return [ox + c * size + size / 2, oy + r * size + size / 2]; }
+
+function setPad(on){ document.querySelectorAll('.pad button').forEach(b => b.disabled = !on); }
+
+function startIce(){
+  cancelAnimationFrame(iceRaf);
+  const R = ICE_ROUNDS[iceRound];
+  const b = iceBuild(R);
+  ice = { n: R.n, grid: b.grid, pos: b.start.slice(), start: b.start.slice(), goal: b.goal, min: b.min, max: b.min + R.extra, moves: 0, anim: null, won: false, running: true };
+  [ice.px, ice.py] = iceCellCenter(...ice.pos);
+  document.getElementById('iceRound').textContent = iceRound + 1;
+  document.getElementById('iceMoves').textContent = '0';
+  document.getElementById('iceMax').textContent = ice.max;
+  document.getElementById('iceStartBtn').style.display = 'none';
+  document.getElementById('feedback3').textContent = 'Solution la plus courte : ' + ice.min + ' coups.';
+  document.getElementById('feedback3').className = 'feedback';
+  setPad(true);
+  drawIce();
+}
+
+function iceMove(d){
+  if(!ice || !ice.running || ice.anim) return;
+  const [nr, nc] = iceSlide(ice.grid, ice.n, ice.pos[0], ice.pos[1], d, ice.goal);
+  if(nr === ice.pos[0] && nc === ice.pos[1]) return;            // bloqué : le coup ne compte pas
+  ice.moves++;
+  document.getElementById('iceMoves').textContent = ice.moves;
+  ice.pos = [nr, nc];
+  const [tx, ty] = iceCellCenter(nr, nc);
+  ice.anim = { fx: ice.px, fy: ice.py, tx, ty, t: 0, last: performance.now() };
+  iceRaf = requestAnimationFrame(iceTick);
+}
+
+function iceTick(now){
+  const a = ice.anim;
+  const dt = Math.min(60, now - a.last); a.last = now;
+  a.t = Math.min(1, a.t + dt / 220);
+  ice.px = a.fx + (a.tx - a.fx) * a.t; ice.py = a.fy + (a.ty - a.fy) * a.t;
+  drawIce();
+  if(a.t < 1){ iceRaf = requestAnimationFrame(iceTick); return; }
+  ice.anim = null;
+  iceAfterMove();
+}
+
+function iceAfterMove(){
+  const fb = document.getElementById('feedback3');
+  if(ice.pos[0] === ice.goal[0] && ice.pos[1] === ice.goal[1]){
+    ice.won = true; ice.running = false;
+    setPad(false);
+    drawIce();
+    const btn = document.getElementById('iceStartBtn');
+    if(iceRound === 0){
+      iceRound = 1;
+      fb.textContent = '✔ Premier verrou fermé. Il en reste un.';
+      fb.className = 'feedback ok';
+      btn.style.display = 'inline-block';
+      btn.textContent = 'Fermer le second verrou';
+    } else {
+      fb.textContent = '✔ Capsule scellée. Fragment récupéré : SCEAU';
+      fb.className = 'feedback ok';
+      document.getElementById('step3').classList.add('done');
+      document.getElementById('sealStory').classList.add('visible');
+      showFinal();
+      LUTYN.scrollToEl('sealStory');
+    }
+    return;
+  }
+  if(ice.moves >= ice.max){
+    fb.textContent = '✘ Plus de coups : le verrou se rouvre. La bille revient au départ.';
+    fb.className = 'feedback err';
+    ice.pos = ice.start.slice();
+    ice.moves = 0;
+    document.getElementById('iceMoves').textContent = '0';
+    [ice.px, ice.py] = iceCellCenter(...ice.pos);
+    drawIce();
+  }
+}
+
+document.querySelectorAll('.pad button').forEach(b => b.addEventListener('click', () => iceMove(parseInt(b.dataset.dir, 10))));
+document.addEventListener('keydown', e => {
+  if(!ice || !ice.running) return;
+  const map = { ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3 };
+  if(e.key in map){ e.preventDefault(); iceMove(map[e.key]); }
+});
+let iceSwipe = null;
+iceCv.c.addEventListener('pointerdown', e => { if(!ice || !ice.running) return; e.preventDefault(); iceSwipe = toLogical(iceCv, e); });
+iceCv.c.addEventListener('pointerup', e => {
+  if(!iceSwipe) return;
+  const p = toLogical(iceCv, e), dx = p.x - iceSwipe.x, dy = p.y - iceSwipe.y;
+  iceSwipe = null;
+  if(Math.max(Math.abs(dx), Math.abs(dy)) < 20) return;
+  iceMove(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0));
+});
+iceCv.c.addEventListener('pointercancel', () => { iceSwipe = null; });
+drawIce();
+
+// ─── Assemblage final + photo de l'année 8 ──────────────────
+function showFinal(){
+  document.getElementById('fragments').innerHTML =
+    '<span class="fragment">ORBITE</span><span class="fragment">24</span><span class="fragment">SCEAU</span>';
+  document.getElementById('finalBlock').classList.add('visible');
+}
+
+function checkFinal(){
+  const val = document.getElementById('inputFinal').value.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toUpperCase().replace(/[\s-]/g,'');
+  const fb = document.getElementById('feedbackFinal');
+  if(val === 'ORBITE24SCEAU'){
+    fb.textContent = '✔ Code accepté.';
+    fb.className = 'feedback ok';
+    document.getElementById('photoFrame').classList.add('visible');
+    LUTYN.renderShipFestive(8, SHIP_CAPTION_END, { grelot: true });
+    document.getElementById('codeReveal').classList.add('visible');
+    LUTYN.scrollToEl('photoFrame');
+  } else {
+    fb.textContent = '✘ Code refusé. Relis les trois fragments ci-dessus.';
+    fb.className = 'feedback err';
+  }
+}
+
+// Mode « Relire l'histoire » (jour déjà terminé)
+window.lutynReviewExtras = () => {
+  LUTYN.renderShipFestive(8, SHIP_CAPTION_END, { grelot: true });
+};
+
+function resetAll(){
+  if(fr) fr.running = false;
+  cancelAnimationFrame(frRaf);
+  fr = null;
+  drawFrog();
+  document.getElementById('frogRow').textContent = '0';
+  document.getElementById('frogHits').textContent = '0';
+  document.getElementById('frogStartBtn').style.display = 'inline-block';
+  document.getElementById('frogStartBtn').textContent = 'Approcher la ceinture';
+  document.getElementById('feedback1').textContent = '';
+  document.getElementById('step1').classList.remove('done');
+
+  document.getElementById('step2').classList.remove('visible','done');
+  if(cut) cut.running = false;
+  cancelAnimationFrame(cutRaf);
+  cut = null; cutRound = 0;
+  drawCut();
+  document.getElementById('cutRound').textContent = '1';
+  document.getElementById('cutCount').textContent = '0';
+  document.getElementById('cutNeed').textContent = '2';
+  document.getElementById('cutStartBtn').style.display = 'inline-block';
+  document.getElementById('cutStartBtn').textContent = 'Servir la bûche';
+  document.getElementById('feedback2').textContent = '';
+
+  document.getElementById('step3').classList.remove('visible','done');
+  cancelAnimationFrame(iceRaf);
+  ice = null; iceRound = 0;
+  setPad(false);
+  drawIce();
+  document.getElementById('iceRound').textContent = '1';
+  document.getElementById('iceMoves').textContent = '0';
+  document.getElementById('iceMax').textContent = '–';
+  document.getElementById('iceStartBtn').style.display = 'inline-block';
+  document.getElementById('iceStartBtn').textContent = 'Prendre la capsule';
+  document.getElementById('feedback3').textContent = '';
+  document.getElementById('sealStory').classList.remove('visible');
+
+  document.getElementById('finalBlock').classList.remove('visible');
+  document.getElementById('feedbackFinal').textContent = '';
+  document.getElementById('inputFinal').value = '';
+  document.getElementById('photoFrame').classList.remove('visible');
+  document.getElementById('codeReveal').classList.remove('visible');
+  LUTYN.renderShipFestive(7, SHIP_CAPTION_START, { grelot: true });
+}
+</script>
+
+</body>
+</html>

@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LUTYN — Jour 16</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/lutyn-shared.css">
+<style>
+  /* ─ styles propres au Jour 16 (Acte II, fin d'acte) ─ */
+  .hud-line{ display:flex; justify-content:space-between; font-size:12px; color:var(--dim); margin-bottom:6px; gap:8px; }
+  .hud-line b{ color:var(--or-bright); }
+  .bar{ height:8px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:4px; overflow:hidden; margin-bottom:10px; }
+  .bar-fill{ height:100%; width:0%; background:var(--or); }
+  .bar-fill.time{ width:100%; background:var(--sapin-light); }
+
+  /* miroir */
+  .mirror-tiles{ display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-bottom:10px; min-height:50px; }
+  .mtile{
+    padding:10px 12px; border-radius:6px; border:1.5px solid var(--or); background:rgba(201,162,39,.15); color:var(--or-bright);
+    font-size:14px; letter-spacing:.1em; cursor:pointer; touch-action:manipulation; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+  }
+  .mtile.used{ opacity:.2; pointer-events:none; }
+  .mtile.wrong{ border-color:var(--rouge-bright); background:rgba(156,43,38,.3); }
+  .mirror-out{ min-height:44px; padding:10px 12px; border:1px dashed var(--sapin); border-radius:6px; margin-bottom:10px; text-align:center; font-size:14px; color:var(--creme); letter-spacing:.05em; }
+  .mirror-out span{ color:var(--or-bright); margin:0 3px; }
+
+  /* verrouillage de cible */
+  .lock-area{ position:relative; height:250px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:6px; overflow:hidden; margin-bottom:10px; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; cursor:none; }
+  .shuttle{ position:absolute; top:0; left:0; width:40px; height:22px; margin:-11px 0 0 -20px; border-radius:11px 11px 6px 6px; background:var(--creme); box-shadow:0 0 12px rgba(242,232,213,.4); pointer-events:none; will-change:transform; }
+  .shuttle::after{ content:""; position:absolute; right:-6px; top:7px; width:8px; height:8px; border-radius:50%; background:var(--rouge-bright); animation:blinkdot 1s steps(1) infinite; }
+  @keyframes blinkdot{ 50%{ opacity:.2; } }
+  .reticle{ position:absolute; top:0; left:0; width:56px; height:56px; margin:-28px 0 0 -28px; border:2px solid var(--or); border-radius:50%; pointer-events:none; display:none; will-change:transform; }
+  .reticle::before, .reticle::after{ content:""; position:absolute; background:var(--or); }
+  .reticle::before{ left:50%; top:-8px; bottom:-8px; width:2px; margin-left:-1px; }
+  .reticle::after{ top:50%; left:-8px; right:-8px; height:2px; margin-top:-1px; }
+  .reticle.locked{ border-color:var(--or-bright); box-shadow:0 0 14px rgba(227,192,79,.7); }
+
+  /* quiz */
+  .quiz-q{ margin-bottom:12px; }
+  .quiz-q .q{ font-size:13px; color:var(--creme); margin-bottom:6px; }
+  .quiz-opts{ display:flex; flex-wrap:wrap; gap:6px; }
+  .quiz-opts button{ font-family:var(--font-mono); font-size:12px; padding:7px 10px; border-radius:4px; border:1px solid var(--sapin); background:var(--bg-panel-2); color:var(--dim); cursor:pointer; touch-action:manipulation; }
+  .quiz-opts button.sel{ border-color:var(--or); color:var(--or-bright); background:rgba(201,162,39,.12); }
+
+  /* registre / indicatif */
+  .registry{ border:1px solid var(--or); border-radius:4px; background:rgba(201,162,39,.05); padding:12px 14px; font-size:12.5px; line-height:1.9; margin-bottom:12px; }
+  .registry .k{ color:var(--dim); display:inline-block; min-width:150px; }
+  .registry .v{ color:var(--or-bright); letter-spacing:.08em; }
+  .registry .note{ color:var(--dim); font-style:italic; font-size:11.5px; line-height:1.6; }
+  .reveal{ display:none; margin-top:14px; padding:16px; border:1.5px solid var(--or-bright); border-radius:6px; background:rgba(201,162,39,.08); text-align:center; }
+  .reveal.visible{ display:block; }
+  .reveal .name{ font-family:var(--font-display); font-size:clamp(24px, 8vw, 34px); letter-spacing:.2em; color:var(--or-bright); text-shadow:0 0 18px rgba(227,192,79,.45); margin:6px 0 12px; }
+  .reveal .txt{ font-size:13px; color:var(--creme); line-height:1.7; }
+</style>
+</head>
+<body>
+
+<div class="snow" id="snow"></div>
+
+<div class="terminal">
+  <div class="titlebar">
+    <span class="dot r"></span><span class="dot o"></span><span class="dot"></span>
+    LUTYN-OS // LIEN DE DONNÉES → COMMANDANT // SESSION 16
+  </div>
+
+  <div class="content">
+    <div class="wordmark">LUTYN</div>
+    <div class="subtitle">Journal de bord — Jour 16</div>
+    <div class="special-tag">✦ ÉPISODE SPÉCIAL</div><div class="act-tag">FIN DE L'ACTE II</div>
+
+    <div class="narrative"><div class="voice-label">📓 Journal de LUTYN</div>Le corridor s'ouvre enfin sur un espace calme, presque doux. Et là, à portée de mes capteurs, minuscule et immobile, une navette civile éclairée de l'intérieur par une petite lumière chaude : la 2LOY. Sa balise clignote encore. Le grelot est toujours là. Et pour la première fois, son émetteur envoie un message complet — à l'envers, bien sûr. Je n'ai jamais été aussi près du but. Je n'ai jamais eu aussi peur de me tromper.</div>
+
+    <div class="mission">
+      <strong>🎯 ORDRE DE MISSION</strong> — <span id="missionText"></span>
+    </div>
+
+    <div class="trip-map" id="tripMap"></div>
+
+    <div class="start-container" id="startContainer">
+      <button class="start-btn" onclick="LUTYN.startMission()">▶ Démarrer la mission du jour</button>
+    </div>
+
+    <!-- ÉPREUVE 1 : MIROIR -->
+    <div class="step" id="step1">
+      <div class="step-label">Épreuve 1 / 4</div>
+      <div class="step-title">Le message à l'envers</div>
+      <div class="instructions">Le message complet de la 2LOY arrive entièrement retourné : les mots sont dans le désordre et chacun est écrit à l'envers. Touche-les dans le bon ordre de lecture pour remettre la phrase à l'endroit, avant la fin du temps imparti. Un mauvais mot, et tout est à refaire.</div>
+      <div class="hud-line"><span>Phrase remise à l'endroit</span><span>Temps restant : <b id="mirLeft">15</b> s</span></div>
+      <div class="bar"><div class="bar-fill time" id="mirTime"></div></div>
+      <div class="mirror-out" id="mirOut">…</div>
+      <div class="mirror-tiles" id="mirTiles"></div>
+      <div class="row center"><button class="validate-btn" id="mirStartBtn" onclick="startMirror()">Recevoir le message</button></div>
+      <div class="feedback" id="feedback1"></div>
+    </div>
+
+    <!-- ÉPREUVE 2 : VERROUILLAGE -->
+    <div class="step" id="step2">
+      <div class="step-label">Épreuve 2 / 4</div>
+      <div class="step-title">Verrouillage d'approche</div>
+      <div class="instructions">Pour s'approcher sans la percuter, LUTYN doit verrouiller la navette. Pose le doigt (ou la souris) dans la zone : le réticule suit. Garde-le sur la 2LOY sans interruption jusqu'à ce que la barre soit pleine. Si tu la perds, la barre repart de zéro.</div>
+      <div class="hud-line"><span>Verrouillage</span><span>Temps restant : <b id="lockLeft">25</b> s</span></div>
+      <div class="bar"><div class="bar-fill" id="lockFill"></div></div>
+      <div class="bar"><div class="bar-fill time" id="lockTime"></div></div>
+      <div class="lock-area" id="lockArea"><div class="shuttle" id="shuttle"></div><div class="reticle" id="reticle"></div></div>
+      <div class="row center"><button class="validate-btn" id="lockStartBtn" onclick="startLock()">Lancer l'approche</button></div>
+      <div class="feedback" id="feedback2"></div>
+    </div>
+
+    <!-- ÉPREUVE 3 : QUIZ DE L'ACTE II (logique) -->
+    <div class="step" id="step3">
+      <div class="step-label">Épreuve 3 / 4</div>
+      <div class="step-title">Le journal du voyage</div>
+      <div class="instructions">Avant d'ouvrir le registre, LUTYN vérifie qu'elle n'a rien oublié du voyage. Réponds aux quatre questions, puis valide. Il faut quatre bonnes réponses.</div>
+      <div id="quiz"></div>
+      <div class="row center"><button class="validate-btn" id="quizBtn" onclick="checkQuiz()">Valider les réponses</button></div>
+      <div class="feedback" id="feedback3"></div>
+    </div>
+
+    <!-- ÉPREUVE 4 : L'INDICATIF -->
+    <div class="step" id="step4">
+      <div class="step-label">Épreuve 4 / 4</div>
+      <div class="step-title">L'indicatif</div>
+      <div class="instructions">Pour identifier officiellement la personne à bord, le registre des navettes civiles exige son indicatif complet. LUTYN l'a reconstitué ci-dessous. Il reste une dernière chose à faire avec. Toi seul peux le faire : souviens-toi de tout ce que tu as appris sur cette navette.</div>
+      <div class="registry" id="registry"></div>
+      <div class="row">
+        <input type="text" id="nameInput" placeholder="qui est à bord ?" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+        <button class="validate-btn" onclick="checkName()">Identifier</button>
+      </div>
+      <div class="feedback" id="feedback4"></div>
+      <div class="reveal" id="reveal">
+        <div class="txt">Identification confirmée.</div>
+        <div class="name" id="revealName"></div>
+        <div class="photo-frame" id="photoFrame">
+          <div><img src="images/photo-jour16.PNG" alt="Souvenir" onerror="this.closest('.photo-frame').querySelector('.photo-fallback').style.display='block'; this.style.display='none';"></div>
+          <div class="photo-fallback">📷 Emplacement réservé à une photo — place un fichier nommé exactement <strong style="color:var(--or-bright);">photo-jour16.PNG</strong> dans le dossier images.</div>
+          <div class="photo-caption">L'image envoyée par la 2LOY au onzième jour, enfin reçue en pleine résolution.</div>
+        </div>
+        <div class="txt"><div class="voice-label">📓 Journal de LUTYN</div>Je la compare au dossier « À ne surtout pas supprimer », et tout s'aligne d'un coup. Sur la photo classée au huitième jour, il y a deux personnes. L'une d'elles est la personne de cette image. <b>C'est elle.</b> L'autre… je ne t'ai jamais vu, Commandant. Mais je crois que tu sais très bien qui c'est. Et la carte du ciel du troisième jour prend enfin son sens : deux trajectoires, parmi des milliards, qui ont fini par se croiser. Ce n'est pas n'importe qui qu'elle attend, seule dans sa navette, depuis tout ce temps. <b>C'est toi.</b> Une question reste pourtant ouverte : comment savait-elle que c'était toi, au bout de mon lien ?</div>
+      </div>
+    </div>
+
+    <!-- ASSEMBLAGE FINAL -->
+    <div class="final" id="finalBlock">
+      <div class="step-label">Assemblage</div>
+      <div class="step-title">Fin de l'Acte II</div>
+      <div class="instructions">Colle les 4 fragments bout à bout, sans espace ni tiret, et saisis le tout.</div>
+      <div class="fragments" id="fragments"></div>
+      <div class="row">
+        <input type="text" id="inputFinal" placeholder="code complet, sans espaces" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+        <button class="validate-btn" onclick="checkFinal()">Clore l'Acte II</button>
+      </div>
+      <div class="feedback" id="feedbackFinal"></div>
+
+    </div>
+
+    <div class="code-reveal" id="codeReveal">
+      <div class="label">Code de déverrouillage — Jour 17</div>
+      <div class="code">MIROIR-VERROU-16-ENFIN</div>
+      <div class="hint">📓 L'Acte II est clos. Je comprends enfin, avec un léger retard que je trouve embarrassant, pourquoi tu n'as jamais rien lâché depuis le premier jour, Commandant : on ne fait pas tout ce chemin pour un signal. On le fait pour quelqu'un. La navette est en vue, et la personne à bord a enfin un nom. Je m'immobilise à quelques encablures de la 2LOY. Demain commence le sauvetage — et moi, qui garde un carton de décorations dans ma soute, je viens d'avoir une idée. — LUTYN</div>
+      <div class="index-return"><a class="index-btn" href="index.html#jour17">↩ Retour à l'index</a></div>
+    </div>
+  </div>
+
+  <div class="footer-bar">
+    <span class="day-tag">16 / 25 — ✦</span>
+    <button class="reset-btn" onclick="resetAll()">↺ Réinitialiser</button>
+  </div>
+</div>
+
+<script src="js/lutyn-shared.js"></script>
+<script>
+LUTYN.initSnow();
+// Acte II — Jour 16 : étape 7 atteinte hier (Corridor gelé) ; passe à 8 (navette atteinte) une fois le code final validé
+const MAP_CAPTION_START = 'Étape franchie hier : Corridor gelé. La 2LOY est à portée des capteurs.';
+LUTYN.renderMap(7, MAP_CAPTION_START);
+LUTYN.typeMission(`Dernier épisode de l'Acte II, et pas le plus court : remets à l'endroit le message de la 2LOY, verrouille l'approche, vérifie le journal du voyage, puis découvre enfin qui se trouve à bord. Au bout, un code pour ouvrir l'Acte III.`);
+
+const IS_TOUCH = window.matchMedia('(pointer: coarse)').matches;
+
+// ─── Épreuve 1 : miroir ─────────────────────────────────────
+const MIR_WORDS = ['COMMANDANT,','JE','SAVAIS','QUE','TU','VIENDRAIS'];
+const MIR_LIMIT = IS_TOUCH ? 18000 : 15000;
+const rev = s => s.split('').reverse().join('');
+let mir = null, mirRaf = null;
+
+function startMirror(){
+  cancelAnimationFrame(mirRaf);
+  const box = document.getElementById('mirTiles');
+  box.innerHTML = '';
+  // mots écrits à l'envers, présentés dans un ordre mélangé
+  const order = MIR_WORDS.map((w, i) => i).sort(() => Math.random() - 0.5);
+  order.forEach(i => {
+    const b = document.createElement('div');
+    b.className = 'mtile';
+    b.textContent = rev(MIR_WORDS[i].replace(',', ''));
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); pickMirror(i, b); });
+    box.appendChild(b);
+  });
+  mir = { next:0, elapsed:0, running:true, last:performance.now() };
+  document.getElementById('mirOut').textContent = '…';
+  document.getElementById('mirStartBtn').style.display = 'none';
+  document.getElementById('feedback1').textContent = '';
+  mirRaf = requestAnimationFrame(mirTick);
+}
+
+function mirTick(now){
+  if(!mir || !mir.running) return;
+  mir.elapsed += Math.min(60, now - mir.last);
+  mir.last = now;
+  const left = Math.max(0, MIR_LIMIT - mir.elapsed);
+  document.getElementById('mirLeft').textContent = Math.ceil(left / 1000);
+  document.getElementById('mirTime').style.width = (left / MIR_LIMIT * 100) + '%';
+  if(left <= 0){ failMirror('✘ Temps écoulé — le message s\'est brouillé avant que tu le remettes à l\'endroit.'); return; }
+  mirRaf = requestAnimationFrame(mirTick);
+}
+
+function pickMirror(i, el){
+  if(!mir || !mir.running) return;
+  if(i === mir.next){
+    el.classList.add('used');
+    mir.next++;
+    document.getElementById('mirOut').innerHTML = MIR_WORDS.slice(0, mir.next).map(w => '<span>' + w + '</span>').join(' ');
+    if(mir.next === MIR_WORDS.length){
+      mir.running = false;
+      cancelAnimationFrame(mirRaf);
+      const fb = document.getElementById('feedback1');
+      fb.textContent = '✔ « Commandant, je savais que tu viendrais. » LUTYN relit la phrase : ce message ne lui est pas destiné. Il est pour toi. Fragment récupéré : MIROIR';
+      fb.className = 'feedback ok';
+      document.getElementById('step1').classList.add('done');
+      LUTYN.revealStep('step2');
+      LUTYN.scrollToEl('step2');
+    }
+  } else {
+    el.classList.add('wrong');
+    failMirror('✘ Ce mot ne vient pas maintenant. La phrase retourne à l\'envers.');
+  }
+}
+
+function failMirror(msg){
+  mir.running = false;
+  cancelAnimationFrame(mirRaf);
+  const fb = document.getElementById('feedback1');
+  fb.textContent = msg;
+  fb.className = 'feedback err';
+  setTimeout(() => {
+    document.getElementById('mirTiles').innerHTML = '';
+    document.getElementById('mirOut').textContent = '…';
+    const btn = document.getElementById('mirStartBtn');
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Recevoir à nouveau';
+  }, 600);
+}
+
+// ─── Épreuve 2 : verrouillage d'approche ────────────────────
+const LOCK_HOLD = IS_TOUCH ? 2200 : 2600;   // ms de contact ininterrompu
+const LOCK_LIMIT = 25000;
+const LOCK_RADIUS = IS_TOUCH ? 30 : 24;
+let lock = null, lockRaf = null, aim = null;
+
+(function initAim(){
+  const area = document.getElementById('lockArea');
+  const ret = document.getElementById('reticle');
+  const local = (e) => { const r = area.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const show = (p) => { aim = p; ret.style.display = 'block'; ret.style.transform = `translate(${p.x}px, ${p.y}px)`; };
+  area.addEventListener('pointerdown', (e) => { area.setPointerCapture(e.pointerId); show(local(e)); });
+  area.addEventListener('pointermove', (e) => { if(e.pointerType === 'mouse' || area.hasPointerCapture(e.pointerId)) show(local(e)); });
+  const lift = (e) => { if(area.hasPointerCapture(e.pointerId)) area.releasePointerCapture(e.pointerId); if(e.pointerType !== 'mouse'){ aim = null; ret.style.display = 'none'; } };
+  area.addEventListener('pointerup', lift);
+  area.addEventListener('pointercancel', lift);
+  area.addEventListener('pointerleave', (e) => { if(e.pointerType === 'mouse'){ aim = null; ret.style.display = 'none'; } });
+})();
+
+function placeShuttle(){ document.getElementById('shuttle').style.transform = `translate(${lock.x}px, ${lock.y}px)`; }
+
+function startLock(){
+  cancelAnimationFrame(lockRaf);
+  const area = document.getElementById('lockArea');
+  const w = area.clientWidth, h = area.clientHeight;
+  lock = { w, h, x: w / 2, y: h / 2, t: 0, hold: 0, elapsed: 0, running: true, last: performance.now(), ph: Math.random() * 6 };
+  placeShuttle();
+  document.getElementById('lockStartBtn').style.display = 'none';
+  document.getElementById('feedback2').textContent = '';
+  lockRaf = requestAnimationFrame(lockTick);
+}
+
+function lockTick(now){
+  if(!lock || !lock.running) return;
+  const dt = Math.min(60, now - lock.last);
+  lock.last = now;
+  lock.elapsed += dt;
+  lock.t += dt / 1000;
+  // dérive douce en « huit » (courbe de Lissajous), un peu plus ample avec le temps
+  const amp = 0.32 + Math.min(0.08, lock.elapsed / LOCK_LIMIT * 0.1);
+  const sp = IS_TOUCH ? 0.75 : 0.9;
+  lock.x = lock.w / 2 + Math.sin(lock.t * sp + lock.ph) * lock.w * amp;
+  lock.y = lock.h / 2 + Math.sin(lock.t * sp * 1.7) * lock.h * 0.3;
+  placeShuttle();
+
+  const on = aim && Math.hypot(aim.x - lock.x, aim.y - lock.y) <= LOCK_RADIUS;
+  document.getElementById('reticle').classList.toggle('locked', !!on);
+  lock.hold = on ? lock.hold + dt : 0;
+  document.getElementById('lockFill').style.width = Math.min(100, lock.hold / LOCK_HOLD * 100) + '%';
+  const left = Math.max(0, LOCK_LIMIT - lock.elapsed);
+  document.getElementById('lockLeft').textContent = Math.ceil(left / 1000);
+  document.getElementById('lockTime').style.width = (left / LOCK_LIMIT * 100) + '%';
+
+  if(lock.hold >= LOCK_HOLD){ endLock(true); return; }
+  if(left <= 0){ endLock(false); return; }
+  lockRaf = requestAnimationFrame(lockTick);
+}
+
+function endLock(success){
+  lock.running = false;
+  cancelAnimationFrame(lockRaf);
+  const fb = document.getElementById('feedback2');
+  if(success){
+    fb.textContent = '✔ Cible verrouillée. Le vaisseau se cale doucement à côté de la 2LOY. Fragment récupéré : VERROU';
+    fb.className = 'feedback ok';
+    document.getElementById('step2').classList.add('done');
+    LUTYN.revealStep('step3');
+    LUTYN.scrollToEl('step3');
+  } else {
+    fb.textContent = '✘ Temps écoulé — la navette a dérivé hors du verrouillage. Relance l\'approche.';
+    fb.className = 'feedback err';
+    const btn = document.getElementById('lockStartBtn');
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Relancer l\'approche';
+  }
+}
+
+// ─── Épreuve 3 : quiz de l'Acte II (logique) ────────────────
+const QUIZ = [
+  { q:'Qu\'est-ce qui faisait ce bruit de fond régulier dans le signal ?', o:['Un moteur en panne','Un grelot de Noël','Une alarme'], a:1 },
+  { q:'Quelle distance séparait le vaisseau de la navette au départ ?', o:['12 UA','48 UA','16 UA'], a:1 },
+  { q:'Que voulait dire LANGIS, une fois relu à l\'envers ?', o:['SIGNAL','LIGNES','ALIGNÉ'], a:0 },
+  { q:'Le septième jour, LUTYN avait lu « câble ». Quel était le vrai mot du message ?', o:['« cadeau »','« câlin »','« calme »'], a:1 }
+];
+let quizAns = [];
+
+function buildQuiz(){
+  const box = document.getElementById('quiz');
+  box.innerHTML = '';
+  quizAns = QUIZ.map(() => null);
+  QUIZ.forEach((item, qi) => {
+    const d = document.createElement('div');
+    d.className = 'quiz-q';
+    d.innerHTML = '<div class="q">' + (qi + 1) + '. ' + item.q + '</div>';
+    const opts = document.createElement('div');
+    opts.className = 'quiz-opts';
+    item.o.forEach((txt, oi) => {
+      const b = document.createElement('button');
+      b.textContent = txt;
+      b.addEventListener('click', () => {
+        quizAns[qi] = oi;
+        opts.querySelectorAll('button').forEach(x => x.classList.remove('sel'));
+        b.classList.add('sel');
+      });
+      opts.appendChild(b);
+    });
+    d.appendChild(opts);
+    box.appendChild(d);
+  });
+}
+
+function checkQuiz(){
+  const fb = document.getElementById('feedback3');
+  if(quizAns.some(a => a === null)){ fb.textContent = '✘ Réponds aux quatre questions avant de valider.'; fb.className = 'feedback err'; return; }
+  const good = quizAns.filter((a, i) => a === QUIZ[i].a).length;
+  if(good === QUIZ.length){
+    document.getElementById('quizBtn').disabled = true;
+    document.querySelectorAll('#quiz button').forEach(b => b.disabled = true);
+    fb.textContent = '✔ Journal vérifié : quatre sur quatre. LUTYN n\'a rien oublié du voyage, et toi non plus. Fragment récupéré : 16';
+    fb.className = 'feedback ok';
+    document.getElementById('step3').classList.add('done');
+    LUTYN.revealStep('step4');
+    LUTYN.scrollToEl('step4');
+  } else {
+    fb.textContent = '✘ ' + good + ' bonne' + (good > 1 ? 's' : '') + ' réponse' + (good > 1 ? 's' : '') + ' sur 4. Relis tes souvenirs du voyage et corrige.';
+    fb.className = 'feedback err';
+  }
+}
+buildQuiz();
+
+// ─── Épreuve 4 : l'indicatif ────────────────────────────────
+// Aucun nom n'est écrit en clair dans ce fichier : tout est reconstitué à l'exécution.
+const PILOT = 'ADNA';
+const HULL = '2LOY';
+// Ancienne notation des immatriculations civiles : un chiffre devant une lettre = cette lettre répétée
+const expandHull = s => s.replace(/(\d)([A-Z])/g, (m, n, l) => l.repeat(parseInt(n, 10)));
+const CALLSIGN = PILOT + expandHull(HULL);
+const normName = s => s.toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Z]/g, '');
+let nameTries = 0;
+
+function buildRegistry(){
+  document.getElementById('registry').innerHTML =
+    '<div><span class="k">PILOTE (SIGNATURE)</span><span class="v">' + PILOT + '</span></div>' +
+    '<div><span class="k">IMMATRICULATION</span><span class="v">' + HULL + '</span></div>' +
+    '<div class="note">Ancienne notation civile : un chiffre placé devant une lettre indique que cette lettre est répétée. ' + HULL + ' se lit donc ' + expandHull(HULL) + '.</div>' +
+    '<div><span class="k">INDICATIF COMPLET</span><span class="v">' + CALLSIGN + '</span></div>' +
+    '<div class="note">Format exigé par le registre : signature de la personne pilote, suivie de l\'immatriculation développée.</div>';
+}
+buildRegistry();
+
+function checkName(){
+  const fb = document.getElementById('feedback4');
+  const v = normName(document.getElementById('nameInput').value);
+  if(!v){ fb.textContent = '✘ Écris le nom de la personne à bord.'; fb.className = 'feedback err'; return; }
+  if(rev(v) === CALLSIGN){
+    document.getElementById('nameInput').disabled = true;
+    document.getElementById('revealName').textContent = rev(CALLSIGN);
+    document.getElementById('reveal').classList.add('visible');
+    document.getElementById('photoFrame').classList.add('visible');
+    fb.textContent = '✔ Indicatif relu dans le bon sens. Fragment récupéré : ENFIN';
+    fb.className = 'feedback ok';
+    document.getElementById('step4').classList.add('done');
+    showFinal();
+    LUTYN.scrollToEl('reveal');
+    return;
+  }
+  nameTries++;
+  fb.className = 'feedback err';
+  if(v === CALLSIGN) fb.textContent = '✘ C\'est l\'indicatif tel que le registre l\'affiche. Mais cette navette a une habitude bien à elle avec les mots…';
+  else if(nameTries >= 3) fb.textContent = '✘ Pas encore. Rappelle-toi LANGIS et TNADNAMMOC : avec la 2LOY, il faut lire de droite à gauche.';
+  else fb.textContent = '✘ Le registre ne reconnaît pas ce nom. Regarde bien l\'indicatif complet.';
+}
+
+// ─── Assemblage final + photo + carte complète ──────────────
+function showFinal(){
+  document.getElementById('fragments').innerHTML =
+    '<span class="fragment">MIROIR</span><span class="fragment">VERROU</span><span class="fragment">16</span><span class="fragment">ENFIN</span>';
+  document.getElementById('finalBlock').classList.add('visible');
+}
+
+function checkFinal(){
+  const val = document.getElementById('inputFinal').value.trim().toUpperCase().replace(/[\s-]/g,'');
+  const fb = document.getElementById('feedbackFinal');
+  if(val === 'MIROIRVERROU16ENFIN'){
+    fb.textContent = '✔ Acte II clos.';
+    fb.className = 'feedback ok';
+    // Fin d'acte : le vaisseau rejoint la navette sur la carte
+    LUTYN.renderMap(8, 'Navette 2LOY atteinte. Le voyage de l\'Acte II est terminé.');
+    document.getElementById('codeReveal').classList.add('visible');
+    LUTYN.scrollToEl('tripMap');
+    setTimeout(() => LUTYN.scrollToEl('codeReveal'), 2200);
+  } else {
+    fb.textContent = '✘ Code refusé. Relis les quatre fragments ci-dessus.';
+    fb.className = 'feedback err';
+  }
+}
+
+// Mode « Relire l'histoire » (jour déjà terminé) : nom révélé et carte complète
+window.lutynReviewExtras = () => {
+  document.getElementById('revealName').textContent = rev(CALLSIGN);
+  LUTYN.renderMap(8, 'Navette 2LOY atteinte. Le voyage de l\'Acte II est terminé.');
+};
+
+function resetAll(){
+  if(mir) mir.running = false;
+  cancelAnimationFrame(mirRaf);
+  document.getElementById('mirTiles').innerHTML = '';
+  document.getElementById('mirOut').textContent = '…';
+  document.getElementById('mirLeft').textContent = Math.round(MIR_LIMIT / 1000);
+  document.getElementById('mirTime').style.width = '100%';
+  document.getElementById('mirStartBtn').style.display = 'inline-block';
+  document.getElementById('mirStartBtn').textContent = 'Recevoir le message';
+  document.getElementById('feedback1').textContent = '';
+  document.getElementById('step1').classList.remove('done');
+
+  document.getElementById('step2').classList.remove('visible','done');
+  if(lock) lock.running = false;
+  cancelAnimationFrame(lockRaf);
+  aim = null;
+  document.getElementById('reticle').style.display = 'none';
+  document.getElementById('lockFill').style.width = '0%';
+  document.getElementById('lockTime').style.width = '100%';
+  document.getElementById('lockLeft').textContent = '25';
+  document.getElementById('lockStartBtn').style.display = 'inline-block';
+  document.getElementById('lockStartBtn').textContent = 'Lancer l\'approche';
+  document.getElementById('feedback2').textContent = '';
+
+  document.getElementById('step3').classList.remove('visible','done');
+  buildQuiz();
+  document.getElementById('quizBtn').disabled = false;
+  document.getElementById('feedback3').textContent = '';
+
+  document.getElementById('step4').classList.remove('visible','done');
+  nameTries = 0;
+  document.getElementById('nameInput').value = '';
+  document.getElementById('nameInput').disabled = false;
+  document.getElementById('revealName').textContent = '';
+  document.getElementById('reveal').classList.remove('visible');
+  document.getElementById('feedback4').textContent = '';
+
+  document.getElementById('finalBlock').classList.remove('visible');
+  document.getElementById('feedbackFinal').textContent = '';
+  document.getElementById('inputFinal').value = '';
+  document.getElementById('photoFrame').classList.remove('visible');
+  document.getElementById('codeReveal').classList.remove('visible');
+  LUTYN.renderMap(7, MAP_CAPTION_START);
+}
+document.getElementById('mirLeft').textContent = Math.round(MIR_LIMIT / 1000);
+</script>
+
+</body>
+</html>

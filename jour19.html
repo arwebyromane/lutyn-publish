@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LUTYN — Jour 19</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/lutyn-shared.css">
+<style>
+  /* ─ styles propres au Jour 19 (Acte III) ─ */
+  .hud-line{ display:flex; justify-content:space-between; font-size:12px; color:var(--dim); margin-bottom:6px; gap:8px; }
+  .hud-line b{ color:var(--or-bright); }
+  .play-canvas{ display:block; width:100%; max-width:420px; margin:0 auto 10px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:6px; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+
+  /* épreuve 2 : le rythme du grelot */
+  .bell-wrap{ display:flex; flex-direction:column; align-items:center; gap:10px; margin-bottom:10px; }
+  .bell-btn{ width:130px; height:130px; border-radius:50%; border:2px solid var(--or); background:rgba(201,162,39,.08); cursor:pointer; touch-action:manipulation; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; display:flex; align-items:center; justify-content:center; transition:background .08s; }
+  .bell-btn svg{ width:70px; height:70px; }
+  .bell-btn svg path, .bell-btn svg circle{ fill:var(--or-bright); }
+  .bell-btn.ring{ background:rgba(227,192,79,.45); box-shadow:0 0 24px rgba(227,192,79,.6); }
+  .bell-btn.ring svg{ transform:rotate(-14deg); }
+  .bell-btn.listen{ border-style:dashed; cursor:default; }
+  .bell-btn:disabled{ opacity:.45; }
+  .beat-dots{ display:flex; gap:6px; flex-wrap:wrap; justify-content:center; min-height:12px; }
+  .beat-dot{ width:10px; height:10px; border-radius:50%; border:1px solid var(--or); }
+  .beat-dot.on{ background:var(--or-bright); }
+  .beat-dot.bad{ background:var(--rouge-bright); border-color:var(--rouge-bright); }
+  .bell-status{ font-size:12px; color:var(--dim); text-align:center; min-height:18px; }
+
+  /* récits révélés */
+  .reveal{ display:none; margin-top:14px; padding:14px 16px; border:1.5px solid var(--or-bright); border-radius:6px; background:rgba(201,162,39,.08); font-size:13px; color:var(--creme); line-height:1.7; text-align:justify; }
+  .reveal.visible{ display:block; }
+  .reveal b{ color:var(--or-bright); }
+</style>
+</head>
+<body>
+
+<div class="snow" id="snow"></div>
+
+<div class="terminal">
+  <div class="titlebar">
+    <span class="dot r"></span><span class="dot o"></span><span class="dot"></span>
+    LUTYN-OS // LIEN DE DONNÉES → COMMANDANT // SESSION 19
+  </div>
+
+  <div class="content">
+    <div class="wordmark">LUTYN</div>
+    <div class="subtitle">Journal de bord — Jour 19</div>
+    <div class="act-tag">ACTE III — LE GRELOT</div>
+
+    <div class="narrative"><div class="voice-label">📓 Journal de LUTYN</div>Cette nuit, j'ai vérifié mes registres d'accès. Rien, pas une trace, comme prévu. <span class="yname"></span>, elle, a passé la soirée le front collé au hublot du sas, à regarder la 2LOY. Pour moi, une navette éteinte n'est qu'une coque froide. Pour elle, visiblement, c'est autre chose.<br><br>Ce matin, elle m'a demandé si je pouvais la rallumer. Pas à distance : ses batteries sont vides, il n'y a plus rien à réveiller. En revanche, j'ai de l'énergie à revendre et un câble d'alimentation dans la soute. Il suffit de le faire passer jusqu'à la prise de la navette, à travers un sas encombré de conduites gelées. « Il suffit » : c'est une expression humaine. Je commence à comprendre qu'elle annonce toujours des complications.</div>
+
+    <div class="mission">
+      <strong>🎯 ORDRE DE MISSION</strong> — <span id="missionText"></span>
+    </div>
+
+    <div class="festive-ship" id="festiveShip"></div>
+
+    <div class="start-container" id="startContainer">
+      <button class="start-btn" onclick="LUTYN.startMission()">▶ Démarrer la mission du jour</button>
+    </div>
+
+    <!-- ÉPREUVE 1 : LE CÂBLE D'ALIMENTATION -->
+    <div class="step" id="step1">
+      <div class="step-label">Épreuve 1 / 3</div>
+      <div class="step-title">Le câble d'alimentation</div>
+      <div class="instructions">Le bras de manutention de LUTYN tient le connecteur du câble, mais c'est toi qui le guides. Pose ton doigt sur le connecteur doré et fais-le glisser dans le couloir, jusqu'à la prise de la 2LOY, sans toucher les conduites. Si tu lèves le doigt, le connecteur t'attend où il est. Trois contacts avec une conduite, et le câble se rembobine.</div>
+      <div class="hud-line"><span>Progression : <b id="cableProg">0</b> %</span><span>Contacts : <b id="cableHits">0</b> / 3</span></div>
+      <canvas class="play-canvas" id="cableCanvas"></canvas>
+      <div class="row center"><button class="validate-btn" id="cableStartBtn" onclick="startCable()">Dérouler le câble</button></div>
+      <div class="feedback" id="feedback1"></div>
+      <div class="reveal" id="cabin"><div class="voice-label">📓 Journal de LUTYN</div>Les caméras de la 2LOY se rallument et m'envoient leur première image : le cockpit, la petite lampe chaude et, accroché au-dessus du siège, un grelot doré. Celui de la vignette du onzième jour. Celui qu'on entend dans le signal depuis le septième. <span class="yname"></span> traverse le sas, le décroche et le fait tinter devant ma caméra. Mes capteurs reconnaissent le son avant moi.</div>
+    </div>
+
+    <!-- ÉPREUVE 2 : LE RYTHME DU GRELOT -->
+    <div class="step" id="step2">
+      <div class="step-label">Épreuve 2 / 3</div>
+      <div class="step-title">Le rythme du grelot</div>
+      <div class="instructions">LUTYN veut enregistrer ce son dans sa mémoire, à l'abri : c'est le premier son humain qu'elle ait jamais capté. <span class="yname"></span> fait tinter le grelot sur un rythme. Écoute-le (monte le son), puis reproduis-le en touchant le grelot, au même tempo. Trois rythmes, de plus en plus longs. Le dernier, tu devrais le reconnaître.</div>
+      <div class="hud-line"><span>Rythme <b id="rhythmNum">1</b> / 3</span><span id="rhythmCount"></span></div>
+      <div class="bell-wrap">
+        <button class="bell-btn listen" id="bellBtn" disabled aria-label="Grelot">
+          <svg viewBox="0 0 60 60"><path d="M30,8 C18,8 14,20 14,32 L10,42 L50,42 L46,32 C46,20 42,8 30,8 Z"/><circle cx="30" cy="48" r="5"/><circle cx="30" cy="6" r="3"/></svg>
+        </button>
+        <div class="beat-dots" id="beatDots"></div>
+        <div class="bell-status" id="bellStatus"></div>
+      </div>
+      <div class="row center"><button class="validate-btn" id="rhythmStartBtn" onclick="playPattern()">Écouter le rythme</button></div>
+      <div class="feedback" id="feedback2"></div>
+    </div>
+
+    <!-- ÉPREUVE 3 : LE GRELOT SUR L'ANTENNE -->
+    <div class="step" id="step3">
+      <div class="step-label">Épreuve 3 / 3</div>
+      <div class="step-title">Le grelot sur l'antenne</div>
+      <div class="instructions"><span class="yname"></span> veut que le grelot soit accroché dehors, au sommet de l'antenne, « pour que tout le monde l'entende ». LUTYN lui a fait remarquer que le son ne se propage pas dans le vide. Elle a répondu que ce n'était pas la question. Le bras extérieur porte le grelot au-dessus de l'antenne, mais le vaisseau tangue et l'antenne oscille. Touche « Descendre » au bon moment : le grelot met un instant à descendre, alors anticipe. Il doit se poser pile sur la pointe de l'antenne.</div>
+      <div class="hud-line"><span>Tentatives : <b id="hangTries">0</b></span><span id="hangInfo"></span></div>
+      <canvas class="play-canvas" id="hangCanvas"></canvas>
+      <div class="row center">
+        <button class="validate-btn" id="hangStartBtn" onclick="startHang()">Sortir le bras</button>
+        <button class="validate-btn" id="hangDropBtn" style="display:none">Descendre</button>
+      </div>
+      <div class="feedback" id="feedback3"></div>
+      <div class="reveal" id="grelotStory"><div class="voice-label">📓 Journal de LUTYN</div>Ce soir, <span class="yname"></span> m'a raconté l'histoire du grelot. Elle l'avait accroché dans la cabine le jour de son départ. À chaque secousse de la navette, il tintait, et ça lui rappelait la maison. Quand la 2LOY s'est retrouvée seule, à court d'énergie, elle a laissé son micro ouvert, pour que quelqu'un, quelque part, entende autre chose que du silence. C'est ce tintement que j'ai capté le septième jour.<br><br>J'ai réfléchi longtemps, pour une IA : au moins quatre secondes. Puis je lui ai dit ce que j'avais compris. <b>« Un câble, ça relie deux vaisseaux. Un câlin… je crois que ça relie deux personnes. »</b> Elle a ri. Je n'ai pas encore toutes les données pour vérifier cette théorie. Je vous laisse vous en charger le 25.</div>
+    </div>
+
+    <!-- ASSEMBLAGE FINAL -->
+    <div class="final" id="finalBlock">
+      <div class="step-label">Assemblage</div>
+      <div class="step-title">Fragments récupérés</div>
+      <div class="instructions">Colle les 3 fragments bout à bout, sans espace ni tiret, et saisis le tout.</div>
+      <div class="fragments" id="fragments"></div>
+      <div class="row">
+        <input type="text" id="inputFinal" placeholder="code complet, sans espaces" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+        <button class="validate-btn" onclick="checkFinal()">Valider</button>
+      </div>
+      <div class="feedback" id="feedbackFinal"></div>
+
+      <div class="photo-frame" id="photoFrame">
+        <div><img data-photo="images/photo-jour19" alt="Année 3"></div>
+        <div class="photo-fallback">📷 Emplacement réservé à une photo — place un fichier nommé <strong style="color:var(--or-bright);">photo-jour19</strong> (.PNG ou .jpg) dans le dossier images.</div>
+        <div class="photo-caption">Boîte à souvenirs — Année 3.</div>
+        <div class="lutyn-reaction"><div class="voice-label">📓 Journal de LUTYN</div><span class="yname"></span> sort la troisième photo de la boîte. « Année trois. » Elle l'accroche dans la coursive, à côté des deux autres, et je déplace mon projecteur pour qu'elles tiennent toutes les trois dans la lumière. À ce rythme, il me faudra bientôt un deuxième projecteur. J'ai déjà repéré lequel.</div>
+      </div>
+    </div>
+
+    <div class="code-reveal" id="codeReveal">
+      <div class="label">Code de déverrouillage — Jour 20</div>
+      <div class="code">CABLE-19-TINTEMENT</div>
+      <div class="hint">📓 La 2LOY respire à nouveau, branchée sur mon flanc. Un grelot tinte en silence au sommet de mon antenne, et ça ne dérange personne. En me souhaitant bonne nuit, <span class="yname"></span> m'a dit : « Demain, je te raconte la longue histoire. » Je ne dors jamais. Mais cette nuit, je crois que je vais compter les secondes. — LUTYN</div>
+      <div class="index-return"><a class="index-btn" href="index.html#jour20">↩ Retour à l'index</a></div>
+    </div>
+  </div>
+
+  <div class="footer-bar">
+    <span class="day-tag">19 / 25</span>
+    <button class="reset-btn" onclick="resetAll()">↺ Réinitialiser</button>
+  </div>
+</div>
+
+<script src="js/lutyn-shared.js"></script>
+<script>
+LUTYN.initSnow();
+// Acte III — Jour 19 : deux photos accrochées au départ ; la troisième et le grelot après le code final
+const SHIP_CAPTION_START = 'Deux photos accrochées : années 1 et 2. La 2LOY est amarrée au flanc du vaisseau, toujours éteinte.';
+const SHIP_CAPTION_END = 'Troisième photo accrochée : année 3. Le grelot brille au sommet de l\'antenne, et la 2LOY est rallumée. Encore six photos d\'ici Noël.';
+LUTYN.renderShipFestive(2, SHIP_CAPTION_START);
+LUTYN.typeMission(`La 2LOY est toujours éteinte contre le flanc du vaisseau. Fais passer le câble d'alimentation jusqu'à elle, aide LUTYN à enregistrer un son qu'elle connaît depuis le septième jour, puis accroche-le au sommet de l'antenne. Le grelot, pas le son. Au bout : un code.`);
+
+const IS_TOUCH = window.matchMedia('(pointer: coarse)').matches;
+const COL = { panel:'#111f18', sapin:'#1f4d3a', sapinL:'#2f6b50', or:'#c9a227', orB:'#e3c04f', rouge:'#c1443c', creme:'#f2e8d5', dim:'#6f8f7c', void:'#060907' };
+
+function setupCanvas(id, W, H){
+  const c = document.getElementById(id);
+  const dpr = Math.max(1, window.devicePixelRatio || 1);
+  c.width = W * dpr; c.height = H * dpr;
+  c.style.aspectRatio = W + ' / ' + H;
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { c, ctx, W, H };
+}
+function toLogical(cv, e){
+  const r = cv.c.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width * cv.W, y: (e.clientY - r.top) / r.height * cv.H };
+}
+
+// ─── Épreuve 1 : le câble d'alimentation (couloir sans contact) ─
+const CABLE_HW = IS_TOUCH ? 21 : 16;    // demi-largeur du couloir libre
+const CABLE_MAX_HITS = 3;
+const CABLE_LAYOUTS = [
+  [[24,262],[100,262],[100,170],[40,120],[40,40],[170,40],[170,150],[250,150],[250,262],[330,262],[330,60]],
+  [[24,40],[120,40],[120,130],[40,180],[40,262],[180,262],[180,110],[260,40],[330,40],[330,262]],
+  [[24,150],[90,150],[90,40],[200,40],[140,150],[140,262],[260,262],[260,140],[330,90],[330,40]]
+];
+const cableCv = setupCanvas('cableCanvas', 360, 300);
+let cable = null;
+
+function samplePath(pts){
+  const out = [];
+  for(let i = 0; i < pts.length - 1; i++){
+    const [x1, y1] = pts[i], [x2, y2] = pts[i + 1];
+    const n = Math.max(1, Math.round(Math.hypot(x2 - x1, y2 - y1) / 3));
+    for(let k = 0; k < n; k++) out.push({ x: x1 + (x2 - x1) * k / n, y: y1 + (y2 - y1) * k / n });
+  }
+  const [lx, ly] = pts[pts.length - 1];
+  out.push({ x: lx, y: ly });
+  return out;
+}
+
+function newCable(){
+  const layout = CABLE_LAYOUTS[Math.floor(Math.random() * CABLE_LAYOUTS.length)];
+  return { pts: layout, samples: samplePath(layout), idx: 0, hits: 0, dragging: false, active: false, flash: 0 };
+}
+
+function drawCable(){
+  const { ctx, W, H } = cableCv;
+  ctx.clearRect(0, 0, W, H);
+  // conduites gelées (fond)
+  ctx.fillStyle = '#16261e';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(111,143,124,.25)'; ctx.lineWidth = 1;
+  for(let y = 12; y < H; y += 18){ ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  if(!cable) return;
+  const tracePath = () => { ctx.beginPath(); ctx.moveTo(cable.pts[0][0], cable.pts[0][1]); cable.pts.forEach(p => ctx.lineTo(p[0], p[1])); };
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  // bord du couloir
+  tracePath(); ctx.strokeStyle = cable.flash > 0 ? COL.rouge : COL.sapinL; ctx.lineWidth = CABLE_HW * 2 + 4; ctx.stroke();
+  // couloir libre
+  tracePath(); ctx.strokeStyle = COL.void; ctx.lineWidth = CABLE_HW * 2; ctx.stroke();
+  // prise de la 2LOY
+  const end = cable.samples[cable.samples.length - 1];
+  ctx.fillStyle = COL.creme; ctx.font = '700 10px "JetBrains Mono", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.beginPath(); ctx.arc(end.x, end.y, 11, 0, Math.PI * 2); ctx.strokeStyle = COL.creme; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillText('2LOY', end.x, end.y + (end.y > 150 ? -22 : 22));
+  // câble déjà déroulé
+  ctx.beginPath(); ctx.moveTo(cable.samples[0].x, cable.samples[0].y);
+  for(let i = 1; i <= cable.idx; i++) ctx.lineTo(cable.samples[i].x, cable.samples[i].y);
+  ctx.strokeStyle = COL.or; ctx.lineWidth = 4; ctx.stroke();
+  // connecteur
+  const p = cable.samples[cable.idx];
+  ctx.beginPath(); ctx.arc(p.x, p.y, 9, 0, Math.PI * 2);
+  ctx.fillStyle = cable.dragging ? COL.orB : COL.or; ctx.fill();
+  if(!cable.dragging && cable.active){
+    ctx.beginPath(); ctx.arc(p.x, p.y, 15, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(227,192,79,.5)'; ctx.lineWidth = 2; ctx.stroke();
+  }
+}
+
+function startCable(){
+  cable = newCable();
+  cable.active = true;
+  document.getElementById('cableProg').textContent = '0';
+  document.getElementById('cableHits').textContent = '0';
+  document.getElementById('cableStartBtn').style.display = 'none';
+  const fb = document.getElementById('feedback1');
+  fb.textContent = 'Pose ton doigt sur le connecteur doré pour commencer.';
+  fb.className = 'feedback';
+  drawCable();
+}
+
+function cableDown(e){
+  if(!cable || !cable.active) return;
+  e.preventDefault();
+  const p = toLogical(cableCv, e), c = cable.samples[cable.idx];
+  if(Math.hypot(p.x - c.x, p.y - c.y) > CABLE_HW + 12) return;
+  try{ cableCv.c.setPointerCapture(e.pointerId); }catch(_){}
+  cable.dragging = true;
+  document.getElementById('feedback1').textContent = '';
+  drawCable();
+}
+
+function cableMove(e){
+  if(!cable || !cable.active || !cable.dragging) return;
+  e.preventDefault();
+  const p = toLogical(cableCv, e);
+  // point du couloir le plus proche, autour de la position actuelle (pas de saut)
+  let best = cable.idx, bestD = Infinity;
+  const lo = Math.max(0, cable.idx - 15), hi = Math.min(cable.samples.length - 1, cable.idx + 30);
+  for(let i = lo; i <= hi; i++){
+    const s = cable.samples[i], d = Math.hypot(p.x - s.x, p.y - s.y);
+    if(d < bestD){ bestD = d; best = i; }
+  }
+  if(bestD > CABLE_HW){ cableHit(); return; }
+  cable.idx = best;
+  document.getElementById('cableProg').textContent = Math.round(cable.idx / (cable.samples.length - 1) * 100);
+  if(cable.idx >= cable.samples.length - 2){ cableDone(); return; }
+  drawCable();
+}
+
+function cableUp(){
+  if(!cable || !cable.dragging) return;
+  cable.dragging = false;
+  drawCable();
+}
+
+function cableHit(){
+  cable.dragging = false;
+  cable.hits++;
+  cable.flash = 1;
+  setTimeout(() => { if(cable){ cable.flash = 0; drawCable(); } }, 260);
+  document.getElementById('cableHits').textContent = cable.hits;
+  const fb = document.getElementById('feedback1');
+  if(cable.hits >= CABLE_MAX_HITS){
+    cable.active = false;
+    cable.idx = 0;
+    fb.textContent = '✘ Trois contacts avec les conduites : la sécurité a rembobiné le câble. Recommence.';
+    fb.className = 'feedback err';
+    const btn = document.getElementById('cableStartBtn');
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Dérouler à nouveau';
+  } else {
+    fb.textContent = '✘ Contact avec une conduite ! Reprends le connecteur là où il s\'est arrêté.';
+    fb.className = 'feedback err';
+  }
+  drawCable();
+}
+
+function cableDone(){
+  cable.idx = cable.samples.length - 1;
+  cable.dragging = false;
+  cable.active = false;
+  drawCable();
+  document.getElementById('cableProg').textContent = '100';
+  const fb = document.getElementById('feedback1');
+  fb.textContent = '✔ Connecteur branché. Le courant passe, et les hublots de la 2LOY s\'allument un à un. Fragment récupéré : CABLE';
+  fb.className = 'feedback ok';
+  document.getElementById('step1').classList.add('done');
+  document.getElementById('cabin').classList.add('visible');
+  LUTYN.revealStep('step2');
+  LUTYN.scrollToEl('cabin');
+  renderDots(0);
+}
+
+cableCv.c.addEventListener('pointerdown', cableDown);
+cableCv.c.addEventListener('pointermove', cableMove);
+cableCv.c.addEventListener('pointerup', cableUp);
+cableCv.c.addEventListener('pointercancel', cableUp);
+drawCable();
+
+// ─── Épreuve 2 : le rythme du grelot ────────────────────────
+// Instants des tintements, en temps (unité = un temps de BEAT ms). Le 3e : l'air de « Vive le vent ».
+const PATTERNS = [
+  { beat: 330, beats: [0, 1, 2, 3, 3.5, 4] },
+  { beat: 300, beats: [0, 1, 1.5, 2, 3, 4, 4.5, 5] },
+  { beat: 270, beats: [0, 1, 2, 4, 5, 6, 8, 9, 10, 11.5, 12] }
+];
+const RHYTHM_TOL_MIN = IS_TOUCH ? 105 : 90;    // ms
+const RHYTHM_TOL_PCT = IS_TOUCH ? 0.32 : 0.26; // fraction de l'intervalle attendu
+let rhythm = { n: 0, taps: [], listening: false, playing: false, timer: null, timeouts: [] };
+let actx = null;
+
+function ting(){
+  try{
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if(actx.state === 'suspended') actx.resume();
+    const t = actx.currentTime;
+    [2637, 3951, 5274].forEach((f, i) => {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.16 / (i + 1), t + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+      o.connect(g); g.connect(actx.destination);
+      o.start(t); o.stop(t + 0.4);
+    });
+  }catch(_){}
+}
+
+function flashBell(){
+  const b = document.getElementById('bellBtn');
+  b.classList.add('ring');
+  setTimeout(() => b.classList.remove('ring'), 120);
+}
+
+function renderDots(lit, bad){
+  const p = PATTERNS[rhythm.n];
+  let s = '';
+  for(let i = 0; i < p.beats.length; i++) s += `<span class="beat-dot${i === bad ? ' bad' : (i < lit ? ' on' : '')}"></span>`;
+  document.getElementById('beatDots').innerHTML = s;
+  document.getElementById('rhythmCount').textContent = p.beats.length + ' tintements';
+}
+
+function clearRhythmTimers(){
+  rhythm.timeouts.forEach(clearTimeout);
+  rhythm.timeouts = [];
+  clearTimeout(rhythm.timer);
+}
+
+function playPattern(){
+  clearRhythmTimers();
+  const p = PATTERNS[rhythm.n];
+  const btn = document.getElementById('bellBtn');
+  rhythm.playing = true; rhythm.listening = false; rhythm.taps = [];
+  btn.disabled = true; btn.classList.add('listen');
+  document.getElementById('rhythmStartBtn').style.display = 'none';
+  document.getElementById('feedback2').textContent = '';
+  document.getElementById('bellStatus').textContent = 'Écoute…';
+  renderDots(0);
+  p.beats.forEach((b, i) => {
+    rhythm.timeouts.push(setTimeout(() => { ting(); flashBell(); renderDots(i + 1); }, 400 + b * p.beat));
+  });
+  const end = 400 + p.beats[p.beats.length - 1] * p.beat + 700;
+  rhythm.timeouts.push(setTimeout(() => {
+    rhythm.playing = false; rhythm.listening = true;
+    btn.disabled = false; btn.classList.remove('listen');
+    renderDots(0);
+    document.getElementById('bellStatus').textContent = 'À toi : touche le grelot au même rythme.';
+  }, end));
+}
+
+function tapBell(e){
+  if(e) e.preventDefault();
+  if(!rhythm.listening) return;
+  ting(); flashBell();
+  const now = performance.now();
+  rhythm.taps.push(now);
+  const p = PATTERNS[rhythm.n];
+  renderDots(rhythm.taps.length);
+  clearTimeout(rhythm.timer);
+  if(rhythm.taps.length >= p.beats.length){ evalRhythm(); return; }
+  rhythm.timer = setTimeout(evalRhythm, 1800);
+}
+
+function evalRhythm(){
+  clearTimeout(rhythm.timer);
+  rhythm.listening = false;
+  const p = PATTERNS[rhythm.n];
+  const t = rhythm.taps;
+  const fb = document.getElementById('feedback2');
+  const btn = document.getElementById('bellBtn');
+  btn.disabled = true; btn.classList.add('listen');
+  const retry = (msg, bad) => {
+    fb.textContent = msg; fb.className = 'feedback err';
+    renderDots(t.length, bad);
+    document.getElementById('bellStatus').textContent = '';
+    const sb = document.getElementById('rhythmStartBtn');
+    sb.style.display = 'inline-block'; sb.textContent = 'Réécouter le rythme';
+  };
+  if(t.length < p.beats.length){ retry('✘ Il manque des tintements : ' + t.length + ' sur ' + p.beats.length + '. Réécoute et recommence.'); return; }
+  for(let k = 1; k < p.beats.length; k++){
+    const exp = (p.beats[k] - p.beats[k - 1]) * p.beat;
+    const got = t[k] - t[k - 1];
+    const tol = Math.max(RHYTHM_TOL_MIN, RHYTHM_TOL_PCT * exp);
+    if(Math.abs(got - exp) > tol){
+      retry('✘ Le tintement n° ' + (k + 1) + ' est arrivé trop ' + (got < exp ? 'tôt' : 'tard') + '. Réécoute et recommence.', k);
+      return;
+    }
+  }
+  if(rhythm.n < PATTERNS.length - 1){
+    rhythm.n++;
+    document.getElementById('rhythmNum').textContent = rhythm.n + 1;
+    fb.textContent = '✔ Rythme ' + rhythm.n + ' enregistré. Le suivant est plus long.';
+    fb.className = 'feedback ok';
+    renderDots(0);
+    document.getElementById('bellStatus').textContent = '';
+    const sb = document.getElementById('rhythmStartBtn');
+    sb.style.display = 'inline-block'; sb.textContent = 'Écouter le rythme suivant';
+  } else {
+    fb.textContent = '✔ Trois rythmes enregistrés. LUTYN classe le fichier dans « À ne surtout pas supprimer » : il commence à y avoir du monde, dans ce dossier. Fragment récupéré : 19';
+    fb.className = 'feedback ok';
+    document.getElementById('bellStatus').textContent = '';
+    document.getElementById('step2').classList.add('done');
+    LUTYN.revealStep('step3');
+    LUTYN.scrollToEl('step3');
+  }
+}
+document.getElementById('bellBtn').addEventListener('pointerdown', tapBell);
+document.addEventListener('keydown', e => {
+  if(e.code === 'Space' && rhythm.listening){ tapBell(e); }
+});
+
+// ─── Épreuve 3 : accrocher le grelot à l'antenne ────────────
+const HANG_TOL = IS_TOUCH ? 14 : 11;       // px d'écart toléré à l'arrivée
+const HANG_DROP = 0.7;                     // s de descente
+const hangCv = setupCanvas('hangCanvas', 360, 300);
+const RAIL_Y = 34, GRELOT_Y0 = 78, TIP_Y = 196, BASE_Y = 286;
+let hang = null, hangRaf = null;
+
+function antennaX(t){ return 180 + 62 * Math.sin(t * 1.25) + 24 * Math.sin(t * 2.7 + 1); }
+function armX(t){ return 180 + 115 * Math.sin(t * 0.85 + 0.6); }
+
+function drawBell(ctx, x, y){
+  ctx.fillStyle = COL.orB;
+  ctx.beginPath();
+  ctx.moveTo(x - 9, y + 6); ctx.quadraticCurveTo(x - 9, y - 9, x, y - 9); ctx.quadraticCurveTo(x + 9, y - 9, x + 9, y + 6); ctx.closePath();
+  ctx.fill();
+  ctx.beginPath(); ctx.arc(x, y + 9, 2.6, 0, Math.PI * 2); ctx.fill();
+}
+
+function drawHang(){
+  const { ctx, W, H } = hangCv;
+  ctx.clearRect(0, 0, W, H);
+  const t = hang ? hang.t : 0;
+  // étoiles
+  ctx.fillStyle = 'rgba(242,232,213,.35)';
+  [[30,120],[300,140],[80,230],[330,210],[200,110],[140,250],[60,60],[260,70]].forEach(([x,y]) => ctx.fillRect(x, y, 2, 2));
+  // coque (tangue légèrement)
+  const tilt = Math.sin(t * 1.25) * 0.05;
+  ctx.save(); ctx.translate(180, BASE_Y); ctx.rotate(tilt);
+  ctx.fillStyle = 'rgba(31,77,58,.4)'; ctx.strokeStyle = COL.sapinL; ctx.lineWidth = 1.5;
+  ctx.fillRect(-200, 0, 400, 30); ctx.strokeRect(-200, 0, 400, 30);
+  ctx.restore();
+  // antenne
+  const ax = antennaX(t);
+  ctx.strokeStyle = COL.sapinL; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(180, BASE_Y); ctx.lineTo(ax, TIP_Y); ctx.stroke();
+  ctx.beginPath(); ctx.arc(ax, TIP_Y, 4, 0, Math.PI * 2); ctx.fillStyle = COL.or; ctx.fill();
+  // rail et bras
+  ctx.strokeStyle = COL.dim; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(20, RAIL_Y); ctx.lineTo(W - 20, RAIL_Y); ctx.stroke();
+  const bx = hang && hang.drop ? hang.drop.x : armX(t);
+  ctx.fillStyle = COL.dim; ctx.fillRect(bx - 14, RAIL_Y - 8, 28, 14);
+  // grelot
+  let gx = bx, gy = GRELOT_Y0;
+  if(hang && hang.drop){
+    const k = Math.min(1, hang.drop.k);
+    gy = GRELOT_Y0 + (TIP_Y - 12 - GRELOT_Y0) * k;
+  }
+  if(hang && hang.done){ gx = ax; gy = TIP_Y - 12; }
+  if(!(hang && hang.done)){
+    ctx.strokeStyle = COL.creme; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(bx, RAIL_Y + 6); ctx.lineTo(gx, gy - 9); ctx.stroke();
+  }
+  drawBell(ctx, gx, gy);
+}
+
+function startHang(){
+  cancelAnimationFrame(hangRaf);
+  hang = { t: Math.random() * 10, last: performance.now(), tries: hang ? hang.tries : 0, drop: null, done: false, running: true };
+  document.getElementById('hangStartBtn').style.display = 'none';
+  document.getElementById('hangDropBtn').style.display = 'inline-block';
+  document.getElementById('feedback3').textContent = '';
+  hangRaf = requestAnimationFrame(hangTick);
+}
+
+function hangTick(now){
+  if(!hang || !hang.running) return;
+  const s = Math.min(60, now - hang.last) / 1000;
+  hang.last = now;
+  hang.t += s;
+  if(hang.drop){
+    hang.drop.k += s / HANG_DROP;
+    if(hang.drop.k >= 1 && !hang.drop.judged){
+      hang.drop.judged = true;
+      const off = hang.drop.x - antennaX(hang.t);
+      const fb = document.getElementById('feedback3');
+      if(Math.abs(off) <= HANG_TOL){
+        hang.done = true;
+        hang.drop = null;
+        fb.textContent = '✔ Grelot accroché au sommet de l\'antenne. Dans la coursive, ' + LUTYN.crewName() + ' applaudit. Fragment récupéré : TINTEMENT';
+        fb.className = 'feedback ok';
+        document.getElementById('hangDropBtn').style.display = 'none';
+        document.getElementById('step3').classList.add('done');
+        document.getElementById('grelotStory').classList.add('visible');
+        showFinal();
+        LUTYN.scrollToEl('grelotStory');
+        // l'antenne continue d'osciller, le grelot avec elle
+      } else {
+        fb.textContent = '✘ Raté : le grelot est passé ' + (off < 0 ? 'à gauche' : 'à droite') + ' de l\'antenne. Le bras le remonte, réessaie.';
+        fb.className = 'feedback err';
+        setTimeout(() => { if(hang && !hang.done){ hang.drop = null; document.getElementById('hangDropBtn').disabled = false; } }, 700);
+      }
+    }
+  }
+  drawHang();
+  hangRaf = requestAnimationFrame(hangTick);
+}
+
+function dropBell(e){
+  if(e) e.preventDefault();
+  if(!hang || !hang.running || hang.drop || hang.done) return;
+  hang.tries++;
+  document.getElementById('hangTries').textContent = hang.tries;
+  hang.drop = { x: armX(hang.t), k: 0, judged: false };
+  document.getElementById('hangDropBtn').disabled = true;
+}
+document.getElementById('hangDropBtn').addEventListener('pointerdown', dropBell);
+hangCv.c.addEventListener('pointerdown', dropBell);
+document.addEventListener('keydown', e => {
+  if(e.code === 'Space' && hang && hang.running && !hang.done){ dropBell(e); }
+});
+drawHang();
+
+// ─── Assemblage final + photo de l'année 3 ──────────────────
+function showFinal(){
+  document.getElementById('fragments').innerHTML =
+    '<span class="fragment">CABLE</span><span class="fragment">19</span><span class="fragment">TINTEMENT</span>';
+  document.getElementById('finalBlock').classList.add('visible');
+}
+
+function checkFinal(){
+  const val = document.getElementById('inputFinal').value.trim().toUpperCase().replace(/[\s-]/g,'').replace('CÂBLE', 'CABLE');
+  const fb = document.getElementById('feedbackFinal');
+  if(val === 'CABLE19TINTEMENT'){
+    fb.textContent = '✔ Code accepté.';
+    fb.className = 'feedback ok';
+    document.getElementById('photoFrame').classList.add('visible');
+    LUTYN.renderShipFestive(3, SHIP_CAPTION_END, { grelot: true });
+    document.getElementById('codeReveal').classList.add('visible');
+    LUTYN.scrollToEl('photoFrame');
+  } else {
+    fb.textContent = '✘ Code refusé. Relis les trois fragments ci-dessus.';
+    fb.className = 'feedback err';
+  }
+}
+
+// Mode « Relire l'histoire » (jour déjà terminé)
+window.lutynReviewExtras = () => {
+  document.getElementById('cabin').classList.add('visible');
+  document.getElementById('grelotStory').classList.add('visible');
+  LUTYN.renderShipFestive(3, SHIP_CAPTION_END, { grelot: true });
+};
+
+function resetAll(){
+  cable = null;
+  drawCable();
+  document.getElementById('cableProg').textContent = '0';
+  document.getElementById('cableHits').textContent = '0';
+  document.getElementById('cableStartBtn').style.display = 'inline-block';
+  document.getElementById('cableStartBtn').textContent = 'Dérouler le câble';
+  document.getElementById('feedback1').textContent = '';
+  document.getElementById('step1').classList.remove('done');
+  document.getElementById('cabin').classList.remove('visible');
+
+  document.getElementById('step2').classList.remove('visible','done');
+  clearRhythmTimers();
+  rhythm = { n: 0, taps: [], listening: false, playing: false, timer: null, timeouts: [] };
+  document.getElementById('rhythmNum').textContent = '1';
+  document.getElementById('bellBtn').disabled = true;
+  document.getElementById('bellBtn').classList.add('listen');
+  document.getElementById('bellStatus').textContent = '';
+  document.getElementById('rhythmStartBtn').style.display = 'inline-block';
+  document.getElementById('rhythmStartBtn').textContent = 'Écouter le rythme';
+  document.getElementById('feedback2').textContent = '';
+  renderDots(0);
+
+  document.getElementById('step3').classList.remove('visible','done');
+  if(hang) hang.running = false;
+  cancelAnimationFrame(hangRaf);
+  hang = null;
+  drawHang();
+  document.getElementById('hangTries').textContent = '0';
+  document.getElementById('hangStartBtn').style.display = 'inline-block';
+  document.getElementById('hangDropBtn').style.display = 'none';
+  document.getElementById('hangDropBtn').disabled = false;
+  document.getElementById('feedback3').textContent = '';
+  document.getElementById('grelotStory').classList.remove('visible');
+
+  document.getElementById('finalBlock').classList.remove('visible');
+  document.getElementById('feedbackFinal').textContent = '';
+  document.getElementById('inputFinal').value = '';
+  document.getElementById('photoFrame').classList.remove('visible');
+  document.getElementById('codeReveal').classList.remove('visible');
+  LUTYN.renderShipFestive(2, SHIP_CAPTION_START);
+}
+renderDots(0);
+</script>
+
+</body>
+</html>

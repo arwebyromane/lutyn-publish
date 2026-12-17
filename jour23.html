@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LUTYN — Jour 23</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/lutyn-shared.css">
+<style>
+  /* ─ styles propres au Jour 23 (Acte III) ─ */
+  .hud-line{ display:flex; justify-content:space-between; font-size:12px; color:var(--dim); margin-bottom:6px; gap:8px; }
+  .hud-line b{ color:var(--or-bright); }
+  .bar{ height:8px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:4px; overflow:hidden; margin-bottom:10px; }
+  .bar-fill{ height:100%; width:0%; background:var(--or); }
+  .bar-fill.time{ width:100%; background:var(--sapin-light); }
+  .play-canvas{ display:block; width:100%; max-width:420px; margin:0 auto 10px; background:#030504; border:1px solid var(--sapin); border-radius:6px; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+
+  .reveal{ display:none; margin-top:14px; padding:14px 16px; border:1.5px solid var(--or-bright); border-radius:6px; background:rgba(201,162,39,.08); font-size:13px; color:var(--creme); line-height:1.7; text-align:justify; }
+  .reveal.visible{ display:block; }
+  .reveal b{ color:var(--or-bright); }
+  .wish-list{ font-size:12.5px; color:var(--creme); line-height:1.7; margin-top:6px; text-align:justify; }
+  .wish-list div{ display:none; }
+  .wish-list div.visible{ display:block; }
+</style>
+</head>
+<body>
+
+<div class="snow" id="snow"></div>
+
+<div class="terminal">
+  <div class="titlebar">
+    <span class="dot r"></span><span class="dot o"></span><span class="dot"></span>
+    LUTYN-OS // LIEN DE DONNÉES → COMMANDANT // SESSION 23
+  </div>
+
+  <div class="content">
+    <div class="wordmark">LUTYN</div>
+    <div class="subtitle">Journal de bord — Jour 23</div>
+    <div class="act-tag">ACTE III — PLUIE D'ÉTOILES FILANTES</div>
+
+    <div class="narrative"><div class="voice-label">📓 Journal de LUTYN</div>Nous traversons un essaim de météores. <span class="yname"></span> appelle ça une pluie d'étoiles filantes. Moi, j'appelle ça des cailloux très rapides. Elle dit qu'il faut faire un vœu quand on en voit une. Je n'ai aucun protocole pour les vœux.</div>
+
+    <div class="mission">
+      <strong>🎯 ORDRE DE MISSION</strong> — <span id="missionText"></span>
+    </div>
+
+    <div class="festive-ship" id="festiveShip"></div>
+
+    <div class="start-container" id="startContainer">
+      <button class="start-btn" onclick="LUTYN.startMission()">▶ Démarrer la mission du jour</button>
+    </div>
+
+    <!-- ÉPREUVE 1 : LE BOUCLIER -->
+    <div class="step" id="step1">
+      <div class="step-label">Épreuve 1 / 3</div>
+      <div class="step-title">Le bouclier</div>
+      <div class="instructions">Les météores arrivent de toutes les directions. Fais glisser ton doigt autour du vaisseau pour orienter le bouclier : il se place du côté de ton doigt. Tiens 25 secondes. Trois impacts sur la coque, et il faut recommencer.</div>
+      <div class="hud-line"><span>Impacts : <b id="shieldHits">0</b> / 3</span><span>Temps restant : <b id="shieldLeft">25</b> s</span></div>
+      <div class="bar"><div class="bar-fill time" id="shieldTime"></div></div>
+      <canvas class="play-canvas" id="shieldCanvas"></canvas>
+      <div class="row center"><button class="validate-btn" id="shieldStartBtn" onclick="startShield()">Lever le bouclier</button></div>
+      <div class="feedback" id="feedback1"></div>
+    </div>
+
+    <!-- ÉPREUVE 2 : LA PHOTO -->
+    <div class="step" id="step2">
+      <div class="step-label">Épreuve 2 / 3</div>
+      <div class="step-title">Le temps de pose</div>
+      <div class="instructions"><span class="yname"></span> veut une photo d'étoile filante. LUTYN tient la caméra ; toi, tu tiens l'obturateur. Quand une étoile entre dans le cadre, appuie et garde le doigt posé ; relâche quand elle en sort. Trop tôt, trop tard ou trop court : la photo est ratée. Trois belles photos ; cinq ratés au maximum.</div>
+      <div class="hud-line"><span>Photos réussies : <b id="photoOk">0</b> / 3</span><span>Ratés : <b id="photoMiss">0</b> / 5</span></div>
+      <canvas class="play-canvas" id="photoCanvas"></canvas>
+      <div class="row center"><button class="validate-btn" id="photoStartBtn" onclick="startPhoto()">Allumer la caméra</button></div>
+      <div class="feedback" id="feedback2"></div>
+    </div>
+
+    <!-- ÉPREUVE 3 : LES TROIS VŒUX -->
+    <div class="step" id="step3">
+      <div class="step-label">Épreuve 3 / 3</div>
+      <div class="step-title">Trois vœux</div>
+      <div class="instructions">Une étoile filante dorée = un vœu. Pour l'attraper, glisse le doigt à travers elle, dans le même sens qu'elle. Ne touche pas aux étoiles blanches. Il faut trois vœux. Cinq erreurs au maximum : une étoile dorée qui s'échappe compte comme une erreur.</div>
+      <div class="hud-line"><span>Vœux : <b id="wishOk">0</b> / 3</span><span>Erreurs : <b id="wishMiss">0</b> / 5</span></div>
+      <canvas class="play-canvas" id="wishCanvas"></canvas>
+      <div class="row center"><button class="validate-btn" id="wishStartBtn" onclick="startWish()">Regarder le ciel</button></div>
+      <div class="feedback" id="feedback3"></div>
+      <div class="wish-list" id="wishList">
+        <div id="wish1">⭐ Premier vœu : celui de <span class="yname"></span>. Elle ne veut pas me le dire.</div>
+        <div id="wish2">⭐ Deuxième vœu : le tien, Commandant. Fais-le maintenant, je ne regarde pas.</div>
+        <div id="wish3">⭐ Troisième vœu : le mien.</div>
+      </div>
+      <div class="reveal" id="wishStory"><div class="voice-label">📓 Journal de LUTYN</div>Mon vœu : ne plus jamais être en veille. <span class="yname"></span> a gardé le sien secret. Elle dit seulement qu'il se réalisera le 25.</div>
+    </div>
+
+    <!-- ASSEMBLAGE FINAL -->
+    <div class="final" id="finalBlock">
+      <div class="step-label">Assemblage</div>
+      <div class="step-title">Fragments récupérés</div>
+      <div class="instructions">Colle les 3 fragments bout à bout, sans espace ni tiret, et saisis le tout.</div>
+      <div class="fragments" id="fragments"></div>
+      <div class="row">
+        <input type="text" id="inputFinal" placeholder="code complet, sans espaces" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+        <button class="validate-btn" onclick="checkFinal()">Valider</button>
+      </div>
+      <div class="feedback" id="feedbackFinal"></div>
+
+      <div class="photo-frame" id="photoFrame">
+        <div><img data-photo="images/photo-jour23" alt="Année 7"></div>
+        <div class="photo-fallback">📷 Emplacement réservé à une photo — place un fichier nommé <strong style="color:var(--or-bright);">photo-jour23</strong> (.PNG ou .jpg) dans le dossier images.</div>
+        <div class="photo-caption">Boîte à souvenirs — Année 7.</div>
+        <div class="lutyn-reaction"><div class="voice-label">📓 Journal de LUTYN</div><span class="yname"></span> accroche la septième photo, à côté de celle de l'étoile filante. Je les éclaire toutes les deux.</div>
+      </div>
+    </div>
+
+    <div class="code-reveal" id="codeReveal">
+      <div class="label">Code de déverrouillage — Jour 24</div>
+      <div class="code">BOUCLIER-23-VOEUX</div>
+      <div class="hint">📓 Essaim traversé, coque intacte, trois vœux en réserve. Demain, la Terre. — LUTYN</div>
+      <div class="index-return"><a class="index-btn" href="index.html#jour24">↩ Retour à l'index</a></div>
+    </div>
+  </div>
+
+  <div class="footer-bar">
+    <span class="day-tag">23 / 25</span>
+    <button class="reset-btn" onclick="resetAll()">↺ Réinitialiser</button>
+  </div>
+</div>
+
+<script src="js/lutyn-shared.js"></script>
+<script>
+LUTYN.initSnow();
+// Acte III — Jour 23 : six photos accrochées au départ, la septième après le code final
+const SHIP_CAPTION_START = 'Six photos accrochées : années 1 à 6. La Terre grossit à l\'horizon.';
+const SHIP_CAPTION_END = 'Septième photo accrochée : année 7. Encore deux photos d\'ici Noël.';
+LUTYN.renderShipFestive(6, SHIP_CAPTION_START, { grelot: true });
+LUTYN.typeMission(`Fais traverser l'essaim de météores au vaisseau sans abîmer sa coque, aide LUTYN à photographier une étoile filante, puis attrapes-en trois pour faire trois vœux. Au bout : un code.`);
+
+const IS_TOUCH = window.matchMedia('(pointer: coarse)').matches;
+
+function setupCanvas(id, W, H){
+  const c = document.getElementById(id);
+  const dpr = Math.max(1, window.devicePixelRatio || 1);
+  c.width = W * dpr; c.height = H * dpr;
+  c.style.aspectRatio = W + ' / ' + H;
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { c, ctx, W, H };
+}
+function toLogical(cv, e){
+  const r = cv.c.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width * cv.W, y: (e.clientY - r.top) / r.height * cv.H };
+}
+function angDiff(a, b){ let d = (a - b) % (Math.PI * 2); if(d > Math.PI) d -= Math.PI * 2; if(d < -Math.PI) d += Math.PI * 2; return Math.abs(d); }
+
+// ─── Épreuve 1 : le bouclier rotatif ────────────────────────
+const SH_C = 170, SH_R = 58;
+const SH_ARC = (IS_TOUCH ? 84 : 70) * Math.PI / 180;    // ouverture totale du bouclier
+const SH_LIMIT = 25000, SH_MAX_HITS = 3;
+const shCv = setupCanvas('shieldCanvas', 340, 340);
+let sh = null, shRaf = null;
+
+function drawShield(){
+  const { ctx, W, H } = shCv;
+  ctx.fillStyle = '#030504'; ctx.fillRect(0, 0, W, H);
+  // vaisseau au centre
+  ctx.fillStyle = '#1f4d3a'; ctx.strokeStyle = '#6f8f7c'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.ellipse(SH_C, SH_C, 26, 12, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#e3c04f'; ctx.beginPath(); ctx.arc(SH_C + 10, SH_C - 2, 3, 0, Math.PI * 2); ctx.fill();
+  if(sh && sh.flash > 0){ ctx.fillStyle = 'rgba(193,68,60,' + sh.flash + ')'; ctx.beginPath(); ctx.arc(SH_C, SH_C, 34, 0, Math.PI * 2); ctx.fill(); }
+  const a = sh ? sh.a : -Math.PI / 2;
+  ctx.strokeStyle = '#5aa9e6'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+  ctx.shadowColor = '#5aa9e6'; ctx.shadowBlur = 10;
+  ctx.beginPath(); ctx.arc(SH_C, SH_C, SH_R, a - SH_ARC / 2, a + SH_ARC / 2); ctx.stroke();
+  ctx.shadowBlur = 0;
+  if(!sh) return;
+  sh.rocks.forEach(r => {
+    ctx.strokeStyle = 'rgba(242,232,213,.35)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(r.x, r.y); ctx.lineTo(r.x - r.vx * 0.12, r.y - r.vy * 0.12); ctx.stroke();
+    ctx.fillStyle = '#c9b89a'; ctx.beginPath(); ctx.arc(r.x, r.y, 5, 0, Math.PI * 2); ctx.fill();
+  });
+  sh.sparks.forEach(s => { ctx.fillStyle = 'rgba(90,169,230,' + s.a + ')'; ctx.beginPath(); ctx.arc(s.x, s.y, 9 * s.a + 2, 0, Math.PI * 2); ctx.fill(); });
+}
+
+function startShield(){
+  cancelAnimationFrame(shRaf);
+  sh = { a: -Math.PI / 2, rocks: [], sparks: [], hits: 0, elapsed: 0, nextSpawn: 600, flash: 0, last: performance.now(), running: true };
+  document.getElementById('shieldHits').textContent = '0';
+  document.getElementById('shieldStartBtn').style.display = 'none';
+  document.getElementById('feedback1').textContent = '';
+  shRaf = requestAnimationFrame(shTick);
+}
+
+function shSpawn(){
+  const ang = Math.random() * Math.PI * 2, dist = 200;
+  const speed = 85 + Math.random() * 45 + sh.elapsed / 1000 * 2.5;
+  const x = SH_C + Math.cos(ang) * dist, y = SH_C + Math.sin(ang) * dist;
+  sh.rocks.push({ x, y, vx: -Math.cos(ang) * speed, vy: -Math.sin(ang) * speed });
+}
+
+function shTick(now){
+  if(!sh || !sh.running) return;
+  const dt = Math.min(60, now - sh.last);
+  const s = dt / 1000;
+  sh.last = now;
+  sh.elapsed += dt;
+  sh.nextSpawn -= dt;
+  if(sh.nextSpawn <= 0){
+    shSpawn();
+    const gap = Math.max(420, 950 - sh.elapsed / 1000 * 26);
+    sh.nextSpawn = gap * (0.7 + Math.random() * 0.6);
+  }
+  sh.flash = Math.max(0, sh.flash - s * 2);
+  sh.sparks.forEach(p => p.a -= s * 2.5);
+  sh.sparks = sh.sparks.filter(p => p.a > 0);
+  const fb = document.getElementById('feedback1');
+  sh.rocks = sh.rocks.filter(r => {
+    r.x += r.vx * s; r.y += r.vy * s;
+    const d = Math.hypot(r.x - SH_C, r.y - SH_C);
+    if(d <= SH_R + 4){
+      const ra = Math.atan2(r.y - SH_C, r.x - SH_C);
+      if(angDiff(ra, sh.a) <= SH_ARC / 2 + 0.05){
+        sh.sparks.push({ x: r.x, y: r.y, a: 1 });
+      } else {
+        sh.hits++;
+        sh.flash = 0.6;
+        document.getElementById('shieldHits').textContent = sh.hits;
+        fb.textContent = '✘ Impact sur la coque !';
+        fb.className = 'feedback err';
+      }
+      return false;
+    }
+    return true;
+  });
+  const left = Math.max(0, SH_LIMIT - sh.elapsed);
+  document.getElementById('shieldLeft').textContent = Math.ceil(left / 1000);
+  document.getElementById('shieldTime').style.width = (left / SH_LIMIT * 100) + '%';
+  drawShield();
+  if(sh.hits >= SH_MAX_HITS){ endShield(false); return; }
+  if(left <= 0){ endShield(true); return; }
+  shRaf = requestAnimationFrame(shTick);
+}
+
+function shAim(e){
+  if(!sh || !sh.running) return;
+  const p = toLogical(shCv, e);
+  if(Math.hypot(p.x - SH_C, p.y - SH_C) < 8) return;
+  sh.a = Math.atan2(p.y - SH_C, p.x - SH_C);
+}
+shCv.c.addEventListener('pointerdown', e => { e.preventDefault(); try{ shCv.c.setPointerCapture(e.pointerId); }catch(_){} shAim(e); });
+shCv.c.addEventListener('pointermove', e => { if(e.pointerType === 'mouse' || e.buttons) shAim(e); });
+
+function endShield(success){
+  sh.running = false;
+  cancelAnimationFrame(shRaf);
+  const fb = document.getElementById('feedback1');
+  if(success){
+    fb.textContent = '✔ Essaim traversé, coque intacte. Fragment récupéré : BOUCLIER';
+    fb.className = 'feedback ok';
+    document.getElementById('step1').classList.add('done');
+    LUTYN.revealStep('step2');
+    LUTYN.scrollToEl('step2');
+  } else {
+    fb.textContent = '✘ Trois impacts : LUTYN fait demi-tour pour retraverser l\'essaim. Recommence.';
+    fb.className = 'feedback err';
+    const btn = document.getElementById('shieldStartBtn');
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Relever le bouclier';
+  }
+}
+drawShield();
+
+// ─── Épreuve 2 : le temps de pose ───────────────────────────
+const PH_FRAME = { x: 120, y: 60, w: 120, h: 130 };
+const PH_TOL = IS_TOUCH ? 0.12 : 0.08;       // marge (s) à l'entrée et à la sortie du cadre
+const PH_MIN_COVER = 0.7;                     // part minimale du passage dans le cadre
+const PH_MAX_MISS = 5;
+const phCv = setupCanvas('photoCanvas', 360, 250);
+let ph = null, phRaf = null;
+
+function phNewStar(){
+  const fromLeft = Math.random() < 0.5;
+  const speed = 150 + Math.random() * 90 + ph.ok * 15;
+  const y0 = 50 + Math.random() * 150, y1 = 50 + Math.random() * 150;
+  const x0 = fromLeft ? -20 : 380, x1 = fromLeft ? 380 : -20;
+  const len = Math.hypot(x1 - x0, y1 - y0);
+  ph.star = { x0, y0, vx: (x1 - x0) / len * speed, vy: (y1 - y0) / len * speed, t: 0, dur: len / speed, delay: 0.5 + Math.random() * 1.2 };
+  // instants d'entrée et de sortie du cadre (échantillonnage)
+  let tin = null, tout = null;
+  for(let t = 0; t <= ph.star.dur; t += 0.005){
+    const x = x0 + ph.star.vx * t, y = y0 + ph.star.vy * t;
+    const inside = x >= PH_FRAME.x && x <= PH_FRAME.x + PH_FRAME.w && y >= PH_FRAME.y && y <= PH_FRAME.y + PH_FRAME.h;
+    if(inside && tin === null) tin = t;
+    if(inside) tout = t;
+  }
+  ph.star.tin = tin; ph.star.tout = tout;
+  ph.press = null; ph.release = null;
+  if(tin === null || tout - tin < 0.35) phNewStar();   // trajectoire qui frôle le cadre : on en tire une autre
+}
+
+function drawPhoto(){
+  const { ctx, W, H } = phCv;
+  ctx.fillStyle = '#030504'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(242,232,213,.3)';
+  for(let i = 0; i < 30; i++){ ctx.fillRect((i * 71) % W, (i * 37 + 11) % H, 1, 1); }
+  const f = PH_FRAME, open = ph && ph.press !== null && ph.release === null;
+  if(open){ ctx.fillStyle = 'rgba(227,192,79,.08)'; ctx.fillRect(f.x, f.y, f.w, f.h); }
+  ctx.strokeStyle = open ? '#e3c04f' : '#6f8f7c'; ctx.lineWidth = 2;
+  const k = 14;
+  [[f.x, f.y, 1, 1], [f.x + f.w, f.y, -1, 1], [f.x, f.y + f.h, 1, -1], [f.x + f.w, f.y + f.h, -1, -1]].forEach(([x, y, sx, sy]) => {
+    ctx.beginPath(); ctx.moveTo(x + sx * k, y); ctx.lineTo(x, y); ctx.lineTo(x, y + sy * k); ctx.stroke();
+  });
+  ctx.fillStyle = open ? '#e3c04f' : '#6f8f7c';
+  ctx.font = '10px JetBrains Mono, monospace'; ctx.textAlign = 'center';
+  ctx.fillText(open ? '● POSE EN COURS' : 'CADRE', f.x + f.w / 2, f.y + f.h + 16);
+  if(!ph || !ph.star) return;
+  const st = ph.star;
+  if(st.t < 0) return;
+  const x = st.x0 + st.vx * st.t, y = st.y0 + st.vy * st.t;
+  const g = ctx.createLinearGradient(x, y, x - st.vx * 0.25, y - st.vy * 0.25);
+  g.addColorStop(0, 'rgba(242,232,213,.9)'); g.addColorStop(1, 'rgba(242,232,213,0)');
+  ctx.strokeStyle = g; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - st.vx * 0.25, y - st.vy * 0.25); ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 3.5, 0, Math.PI * 2); ctx.fill();
+}
+
+function startPhoto(){
+  cancelAnimationFrame(phRaf);
+  ph = { ok: 0, miss: 0, star: null, last: performance.now(), running: true, wait: 0 };
+  phNewStar();
+  ph.star.t = -ph.star.delay;
+  document.getElementById('photoOk').textContent = '0';
+  document.getElementById('photoMiss').textContent = '0';
+  document.getElementById('photoStartBtn').style.display = 'none';
+  document.getElementById('feedback2').textContent = '';
+  phRaf = requestAnimationFrame(phTick);
+}
+
+function phTick(now){
+  if(!ph || !ph.running) return;
+  const dt = Math.min(60, now - ph.last) / 1000;
+  ph.last = now;
+  ph.star.t += dt;
+  if(ph.press !== null && ph.release === null && ph.star.t > ph.star.tout + 0.6){
+    phJudge(ph.press, ph.star.t);           // doigt resté posé bien après la sortie
+  } else if(ph.press === null && ph.star.t > ph.star.dur){
+    phScore(false, '✘ L\'étoile est passée sans photo.');
+  }
+  drawPhoto();
+  if(ph.running) phRaf = requestAnimationFrame(phTick);
+}
+
+function phJudge(tp, tr){
+  const s = ph.star;
+  if(tp < s.tin - PH_TOL){ phScore(false, '✘ Trop tôt : l\'étoile n\'était pas encore dans le cadre.'); return; }
+  if(tr > s.tout + PH_TOL){ phScore(false, '✘ Trop tard : la pose a continué après sa sortie du cadre.'); return; }
+  const cover = (Math.min(tr, s.tout) - Math.max(tp, s.tin)) / (s.tout - s.tin);
+  if(cover < PH_MIN_COVER){ phScore(false, '✘ Pose trop courte : la traînée est coupée.'); return; }
+  phScore(true);
+}
+
+function phScore(ok, msg){
+  const fb = document.getElementById('feedback2');
+  if(ok){
+    ph.ok++;
+    document.getElementById('photoOk').textContent = ph.ok;
+    if(ph.ok >= 3){
+      ph.running = false;
+      cancelAnimationFrame(phRaf);
+      fb.textContent = '✔ Trois belles traînées. ' + LUTYN.crewName() + ' choisit la plus belle. Fragment récupéré : 23';
+      fb.className = 'feedback ok';
+      document.getElementById('step2').classList.add('done');
+      LUTYN.revealStep('step3');
+      LUTYN.scrollToEl('step3');
+      return;
+    }
+    fb.textContent = '✔ Photo réussie !';
+    fb.className = 'feedback ok';
+  } else {
+    ph.miss++;
+    document.getElementById('photoMiss').textContent = ph.miss;
+    if(ph.miss >= PH_MAX_MISS){
+      ph.running = false;
+      cancelAnimationFrame(phRaf);
+      fb.textContent = '✘ Cinq ratés : la carte mémoire est pleine de photos floues. On efface tout et on recommence.';
+      fb.className = 'feedback err';
+      const btn = document.getElementById('photoStartBtn');
+      btn.style.display = 'inline-block';
+      btn.textContent = 'Recommencer';
+      return;
+    }
+    fb.textContent = msg;
+    fb.className = 'feedback err';
+  }
+  phNewStar();
+  ph.star.t = -ph.star.delay;
+}
+
+phCv.c.addEventListener('pointerdown', e => {
+  if(!ph || !ph.running || ph.press !== null || ph.star.t < 0) return;
+  e.preventDefault();
+  ph.press = ph.star.t;
+});
+const phUp = () => {
+  if(!ph || !ph.running || ph.press === null || ph.release !== null) return;
+  ph.release = ph.star.t;
+  phJudge(ph.press, ph.release);
+};
+phCv.c.addEventListener('pointerup', phUp);
+phCv.c.addEventListener('pointercancel', phUp);
+phCv.c.addEventListener('pointerleave', phUp);
+phCv.c.addEventListener('contextmenu', e => e.preventDefault());
+drawPhoto();
+
+// ─── Épreuve 3 : trois vœux (glisser dans le sens de l'étoile) ─
+const WI_NEAR = IS_TOUCH ? 30 : 24;           // distance max entre le geste et l'étoile
+const WI_ANGLE = (IS_TOUCH ? 40 : 32) * Math.PI / 180;
+const WI_MAX_MISS = 5;
+const wiCv = setupCanvas('wishCanvas', 360, 300);
+let wi = null, wiRaf = null;
+
+function wiSpawn(gold){
+  const side = Math.floor(Math.random() * 3);   // 0 : du haut, 1 : de gauche, 2 : de droite
+  let x, y, ang;
+  if(side === 0){ x = 40 + Math.random() * 280; y = -10; ang = Math.PI / 2 + (Math.random() - 0.5) * 1.2; }
+  else if(side === 1){ x = -10; y = 20 + Math.random() * 150; ang = (Math.random() - 0.2) * 0.9; }
+  else { x = 370; y = 20 + Math.random() * 150; ang = Math.PI - (Math.random() - 0.2) * 0.9; }
+  const speed = gold ? 150 + Math.random() * 40 : 170 + Math.random() * 70;
+  wi.stars.push({ x, y, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed, gold, alive: true });
+}
+
+function drawWish(){
+  const { ctx, W, H } = wiCv;
+  ctx.fillStyle = '#030504'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(242,232,213,.3)';
+  for(let i = 0; i < 35; i++){ ctx.fillRect((i * 83) % W, (i * 41 + 7) % H, 1, 1); }
+  if(!wi) return;
+  wi.stars.forEach(s => {
+    const c = s.gold ? '227,192,79' : '242,232,213';
+    const g = ctx.createLinearGradient(s.x, s.y, s.x - s.vx * 0.3, s.y - s.vy * 0.3);
+    g.addColorStop(0, 'rgba(' + c + ',.95)'); g.addColorStop(1, 'rgba(' + c + ',0)');
+    ctx.strokeStyle = g; ctx.lineWidth = s.gold ? 4 : 2.5;
+    ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - s.vx * 0.3, s.y - s.vy * 0.3); ctx.stroke();
+    ctx.fillStyle = s.gold ? '#e3c04f' : '#fff';
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.gold ? 5 : 3, 0, Math.PI * 2); ctx.fill();
+  });
+  if(wi.trail.length > 1){
+    ctx.strokeStyle = 'rgba(90,169,230,.7)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    ctx.beginPath(); wi.trail.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
+  }
+  wi.bursts.forEach(b => { ctx.strokeStyle = 'rgba(227,192,79,' + b.a + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(b.x, b.y, 30 * (1 - b.a) + 6, 0, Math.PI * 2); ctx.stroke(); });
+}
+
+function startWish(){
+  cancelAnimationFrame(wiRaf);
+  wi = { ok: 0, miss: 0, stars: [], trail: [], bursts: [], down: null, nextWhite: 400, nextGold: 1400, last: performance.now(), running: true };
+  document.getElementById('wishOk').textContent = '0';
+  document.getElementById('wishMiss').textContent = '0';
+  ['wish1', 'wish2', 'wish3'].forEach(id => document.getElementById(id).classList.remove('visible'));
+  document.getElementById('wishStartBtn').style.display = 'none';
+  document.getElementById('feedback3').textContent = '';
+  wiRaf = requestAnimationFrame(wiTick);
+}
+
+function wiTick(now){
+  if(!wi || !wi.running) return;
+  const dt = Math.min(60, now - wi.last);
+  const s = dt / 1000;
+  wi.last = now;
+  wi.nextWhite -= dt; wi.nextGold -= dt;
+  if(wi.nextWhite <= 0){ wiSpawn(false); wi.nextWhite = 450 + Math.random() * 550; }
+  if(wi.nextGold <= 0){ if(!wi.stars.some(st => st.gold)) wiSpawn(true); wi.nextGold = 2000 + Math.random() * 1200; }
+  wi.bursts.forEach(b => b.a -= s * 2); wi.bursts = wi.bursts.filter(b => b.a > 0);
+  wi.stars.forEach(st => { st.x += st.vx * s; st.y += st.vy * s; });
+  const out = st => st.x < -40 || st.x > 400 || st.y > 340;
+  wi.stars.filter(st => st.gold && out(st)).forEach(() => wiMiss('✘ Une étoile dorée s\'est échappée.'));
+  wi.stars = wi.stars.filter(st => !out(st));
+  drawWish();
+  if(wi.running) wiRaf = requestAnimationFrame(wiTick);
+}
+
+function wiMiss(msg){
+  if(!wi.running) return;
+  wi.miss++;
+  document.getElementById('wishMiss').textContent = wi.miss;
+  const fb = document.getElementById('feedback3');
+  if(wi.miss >= WI_MAX_MISS){
+    wi.running = false;
+    cancelAnimationFrame(wiRaf);
+    fb.textContent = '✘ Cinq erreurs : les vœux s\'envolent. Recommence.';
+    fb.className = 'feedback err';
+    const btn = document.getElementById('wishStartBtn');
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Regarder le ciel à nouveau';
+    return;
+  }
+  fb.textContent = msg;
+  fb.className = 'feedback err';
+}
+
+wiCv.c.addEventListener('pointerdown', e => {
+  if(!wi || !wi.running) return;
+  e.preventDefault();
+  try{ wiCv.c.setPointerCapture(e.pointerId); }catch(_){}
+  const p = toLogical(wiCv, e);
+  wi.down = { x: p.x, y: p.y };
+  wi.trail = [p];
+  wi.touched = new Set();
+});
+wiCv.c.addEventListener('pointermove', e => {
+  if(!wi || !wi.running || !wi.down) return;
+  const p = toLogical(wiCv, e);
+  wi.trail.push(p);
+  if(wi.trail.length > 30) wi.trail.shift();
+  wi.stars.forEach(st => { if(Math.hypot(p.x - st.x, p.y - st.y) <= WI_NEAR) wi.touched.add(st); });
+});
+const wiUp = e => {
+  if(!wi || !wi.running || !wi.down) return;
+  const p = toLogical(wiCv, e);
+  const dx = p.x - wi.down.x, dy = p.y - wi.down.y;
+  wi.down = null;
+  setTimeout(() => { if(wi) wi.trail = []; }, 150);
+  if(Math.hypot(dx, dy) < 30) return;          // simple toucher : ignoré
+  const swipeA = Math.atan2(dy, dx);
+  const touched = [...wi.touched].filter(st => wi.stars.includes(st));
+  const gold = touched.find(st => st.gold);
+  const fb = document.getElementById('feedback3');
+  if(gold){
+    if(angDiff(swipeA, Math.atan2(gold.vy, gold.vx)) <= WI_ANGLE){
+      wi.stars = wi.stars.filter(st => st !== gold);
+      wi.bursts.push({ x: gold.x, y: gold.y, a: 1 });
+      wi.ok++;
+      document.getElementById('wishOk').textContent = wi.ok;
+      document.getElementById('wish' + wi.ok).classList.add('visible');
+      if(wi.ok >= 3){ endWish(); return; }
+      fb.textContent = '✔ Vœu attrapé !';
+      fb.className = 'feedback ok';
+    } else {
+      wiMiss('✘ Mauvais sens : une étoile filante se suit, elle ne se remonte pas.');
+    }
+  } else if(touched.length){
+    wi.stars = wi.stars.filter(st => !touched.includes(st));
+    wiMiss('✘ Une étoile blanche : celle-là n\'exauce rien.');
+  }
+};
+wiCv.c.addEventListener('pointerup', wiUp);
+wiCv.c.addEventListener('pointercancel', () => { if(wi){ wi.down = null; wi.trail = []; } });
+
+function endWish(){
+  wi.running = false;
+  cancelAnimationFrame(wiRaf);
+  drawWish();
+  const fb = document.getElementById('feedback3');
+  fb.textContent = '✔ Trois vœux attrapés. Fragment récupéré : VOEUX';
+  fb.className = 'feedback ok';
+  document.getElementById('step3').classList.add('done');
+  document.getElementById('wishStory').classList.add('visible');
+  showFinal();
+  LUTYN.scrollToEl('wishList');
+}
+drawWish();
+
+// ─── Assemblage final + photo de l'année 7 ──────────────────
+function showFinal(){
+  document.getElementById('fragments').innerHTML =
+    '<span class="fragment">BOUCLIER</span><span class="fragment">23</span><span class="fragment">VOEUX</span>';
+  document.getElementById('finalBlock').classList.add('visible');
+}
+
+function checkFinal(){
+  const val = document.getElementById('inputFinal').value.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toUpperCase().replace(/[\s-]/g,'');
+  const fb = document.getElementById('feedbackFinal');
+  if(val === 'BOUCLIER23VOEUX'){
+    fb.textContent = '✔ Code accepté.';
+    fb.className = 'feedback ok';
+    document.getElementById('photoFrame').classList.add('visible');
+    LUTYN.renderShipFestive(7, SHIP_CAPTION_END, { grelot: true });
+    document.getElementById('codeReveal').classList.add('visible');
+    LUTYN.scrollToEl('photoFrame');
+  } else {
+    fb.textContent = '✘ Code refusé. Relis les trois fragments ci-dessus.';
+    fb.className = 'feedback err';
+  }
+}
+
+// Mode « Relire l'histoire » (jour déjà terminé)
+window.lutynReviewExtras = () => {
+  ['wish1', 'wish2', 'wish3'].forEach(id => document.getElementById(id).classList.add('visible'));
+  document.querySelector('#step3 .wish-list').style.setProperty('display', 'block', 'important');
+  LUTYN.renderShipFestive(7, SHIP_CAPTION_END, { grelot: true });
+};
+
+function resetAll(){
+  if(sh) sh.running = false;
+  cancelAnimationFrame(shRaf);
+  sh = null;
+  drawShield();
+  document.getElementById('shieldHits').textContent = '0';
+  document.getElementById('shieldLeft').textContent = Math.round(SH_LIMIT / 1000);
+  document.getElementById('shieldTime').style.width = '100%';
+  document.getElementById('shieldStartBtn').style.display = 'inline-block';
+  document.getElementById('shieldStartBtn').textContent = 'Lever le bouclier';
+  document.getElementById('feedback1').textContent = '';
+  document.getElementById('step1').classList.remove('done');
+
+  document.getElementById('step2').classList.remove('visible','done');
+  if(ph) ph.running = false;
+  cancelAnimationFrame(phRaf);
+  ph = null;
+  drawPhoto();
+  document.getElementById('photoOk').textContent = '0';
+  document.getElementById('photoMiss').textContent = '0';
+  document.getElementById('photoStartBtn').style.display = 'inline-block';
+  document.getElementById('photoStartBtn').textContent = 'Allumer la caméra';
+  document.getElementById('feedback2').textContent = '';
+
+  document.getElementById('step3').classList.remove('visible','done');
+  if(wi) wi.running = false;
+  cancelAnimationFrame(wiRaf);
+  wi = null;
+  drawWish();
+  document.getElementById('wishOk').textContent = '0';
+  document.getElementById('wishMiss').textContent = '0';
+  ['wish1', 'wish2', 'wish3'].forEach(id => document.getElementById(id).classList.remove('visible'));
+  document.getElementById('wishStartBtn').style.display = 'inline-block';
+  document.getElementById('wishStartBtn').textContent = 'Regarder le ciel';
+  document.getElementById('feedback3').textContent = '';
+  document.getElementById('wishStory').classList.remove('visible');
+
+  document.getElementById('finalBlock').classList.remove('visible');
+  document.getElementById('feedbackFinal').textContent = '';
+  document.getElementById('inputFinal').value = '';
+  document.getElementById('photoFrame').classList.remove('visible');
+  document.getElementById('codeReveal').classList.remove('visible');
+  LUTYN.renderShipFestive(6, SHIP_CAPTION_START, { grelot: true });
+}
+</script>
+
+</body>
+</html>

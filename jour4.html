@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LUTYN — Jour 4</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/lutyn-shared.css">
+<style>
+  /* ─ styles propres au Jour 4 ─ */
+
+  /* cadran manuel */
+  .dial-wrap{ text-align:center; margin-bottom:14px; }
+  .dial{
+    position:relative; width:170px; height:170px; border-radius:50%; margin:0 auto;
+    background:conic-gradient(from 0deg, var(--bg-panel-2) 0deg 165deg, rgba(201,162,39,.4) 165deg 195deg, var(--bg-panel-2) 195deg 360deg);
+    border:1px solid var(--sapin); touch-action:none; cursor:grab; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+  }
+  .dial.grabbing{ cursor:grabbing; }
+  .dial-needle{
+    position:absolute; top:50%; left:50%; width:3px; height:50%;
+    background:var(--or-bright); transform-origin:top center; transform:translateX(-50%) rotate(180deg);
+    pointer-events:none;
+  }
+  .dial-center{ position:absolute; top:50%; left:50%; width:10px; height:10px; margin:-5px 0 0 -5px; border-radius:50%; background:var(--or); pointer-events:none; }
+  .dial-label{ font-size:10.5px; color:var(--dim); margin-top:8px; letter-spacing:.05em; }
+
+  /* cibles simultanées */
+  .multi-area{
+    position:relative; height:190px; background:var(--bg-panel-2); border:1px solid var(--sapin);
+    border-radius:6px; margin-bottom:12px; overflow:hidden;
+  }
+  .multi-target{
+    position:absolute; width:38px; height:38px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center; font-size:15px; cursor:pointer;
+    user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; touch-action:manipulation;
+  }
+  .multi-target.real{ background:rgba(201,162,39,.25); border:1.5px solid var(--or); color:var(--or-bright); }
+  .multi-target.fake{ background:rgba(156,43,38,.2); border:1.5px solid var(--rouge); color:var(--rouge-bright); }
+  .multi-status{ text-align:center; font-size:12px; color:var(--dim); margin-bottom:10px; }
+
+  /* maintien en équilibre */
+  .balance-track{
+    position:relative; height:30px; background:var(--bg-panel-2); border:1px solid var(--sapin);
+    border-radius:15px; margin-bottom:10px; overflow:hidden;
+  }
+  .balance-zone{ position:absolute; top:0; bottom:0; background:rgba(201,162,39,.3); }
+  .balance-cursor{
+    position:absolute; top:2px; width:26px; height:26px; border-radius:50%;
+    background:var(--or); border:2px solid var(--or-bright); left:0;
+  }
+  .balance-progress{ height:8px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:4px; overflow:hidden; margin-bottom:10px; }
+  .balance-progress-fill{ height:100%; width:0%; background:var(--or); transition:width .1s linear; }
+</style>
+</head>
+<body>
+
+<div class="snow" id="snow"></div>
+
+<div class="terminal">
+  <div class="titlebar">
+    <span class="dot r"></span><span class="dot o"></span><span class="dot"></span>
+    LUTYN-OS // LIEN DE DONNÉES → COMMANDANT // SESSION 04
+  </div>
+
+  <div class="content">
+    <div class="wordmark">LUTYN</div>
+    <div class="subtitle">Journal de bord — Jour 4</div>
+
+    <div class="narrative">Après l'épisode d'hier, LUTYN a recalibré ses capteurs de sécurité "par précaution". Résultat : tout ce qui est rouge, brillant, ou clignote est désormais classé "risque d'incendie potentiel". Le vaisseau hurle à l'alerte depuis ce matin. LUTYN commence à soupçonner qu'elle a peut-être un peu surcorrigé.</div>
+
+    <div class="mission">
+      <strong>MISSION</strong> — <span id="missionText"></span>
+    </div>
+
+    <div class="ship-diagram" id="shipDiagram"></div>
+
+    <div class="start-container" id="startContainer">
+      <button class="start-btn" onclick="LUTYN.startMission()">▶ Démarrer la mission du jour</button>
+    </div>
+
+    <!-- ÉPREUVE 1 : CADRAN MANUEL -->
+    <div class="step" id="step1">
+      <div class="step-label">Épreuve 1 / 3</div>
+      <div class="step-title">Recalibration manuelle</div>
+      <div class="instructions">Fais pivoter le cadran avec ton doigt ou ta souris (glisse tout autour) jusqu'à ce que l'aiguille pointe dans la zone dorée, puis valide.</div>
+      <div class="dial-wrap">
+        <div class="dial" id="dial">
+          <div class="dial-needle" id="dialNeedle"></div>
+          <div class="dial-center"></div>
+        </div>
+        <div class="dial-label">ZONE CIBLE : SENSIBILITÉ NORMALE</div>
+      </div>
+      <div class="row center"><button class="validate-btn" id="dialBtn" onclick="checkDial()">Valider la position</button></div>
+      <div class="feedback" id="feedback1"></div>
+    </div>
+
+    <!-- ÉPREUVE 2 : CIBLES SIMULTANÉES -->
+    <div class="step" id="step2">
+      <div class="step-label">Épreuve 2 / 3</div>
+      <div class="step-title">Tri des alertes</div>
+      <div class="instructions">Plusieurs alertes apparaissent en même temps. Clique sur les dorées (✦, les vraies) avant qu'elles disparaissent, ignore les rouges (✕, des décorations mal identifiées). Quatre vagues à réussir.</div>
+      <div class="multi-status">Vague <b id="waveCount">0</b> / 4</div>
+      <div class="multi-area" id="multiArea"></div>
+      <div class="row center"><button class="validate-btn" id="multiStartBtn" onclick="startMulti()">Lancer</button></div>
+      <div class="feedback" id="feedback2"></div>
+    </div>
+
+    <!-- ÉPREUVE 3 : MAINTIEN EN ÉQUILIBRE -->
+    <div class="step" id="step3">
+      <div class="step-label">Épreuve 3 / 3</div>
+      <div class="step-title">Stabilisation continue</div>
+      <div class="instructions">Fais glisser le curseur doré pour le maintenir dans la zone surlignée. Elle se déplace lentement — il faut la suivre sans la lâcher jusqu'à cumuler 5,5 secondes dans la zone.</div>
+      <div class="balance-progress"><div class="balance-progress-fill" id="balanceFill"></div></div>
+      <div class="balance-track" id="balanceTrack">
+        <div class="balance-zone" id="balanceZone" style="left:40%; width:20%;"></div>
+        <div class="balance-cursor" id="balanceCursor"></div>
+      </div>
+      <div class="feedback" id="feedback3"></div>
+    </div>
+
+    <!-- ASSEMBLAGE FINAL -->
+    <div class="final" id="finalBlock">
+      <div class="step-label">Assemblage</div>
+      <div class="step-title">Fragments récupérés</div>
+      <div class="instructions">Colle les 3 fragments bout à bout, sans espace ni tiret, et saisis le tout.</div>
+      <div class="fragments" id="fragments"></div>
+      <div class="row">
+        <input type="text" id="inputFinal" placeholder="code complet, sans espaces">
+        <button class="validate-btn" onclick="checkFinal()">Déverrouiller</button>
+      </div>
+      <div class="feedback" id="feedbackFinal"></div>
+    </div>
+
+    <div class="code-reveal" id="codeReveal">
+      <div class="label">Code de déverrouillage — Jour 5</div>
+      <div class="code">03-RISQUE-226</div>
+      <div class="hint">Les capteurs de sécurité sont revenus à une sensibilité raisonnable. LUTYN note, pour la première fois de son existence, qu'elle a "peut-être exagéré" — sans trop savoir à qui s'excuser pour ça.</div>
+      <div class="index-return"><a class="index-btn" href="index.html#jour5">↩ Retour à l'index</a></div>
+    </div>
+  </div>
+
+  <div class="footer-bar">
+    <span class="day-tag">04 / 25</span>
+    <button class="reset-btn" onclick="resetAll()">↺ Réinitialiser</button>
+  </div>
+</div>
+
+<script src="js/lutyn-shared.js"></script>
+<script>
+LUTYN.initSnow();
+LUTYN.renderShip(['nav','comm','vital','propulsion','pont','archives'], 'Archives : un fichier personnel y a été découvert hier.');
+LUTYN.typeMission(`Fais le tri entre les fausses alertes et le vrai problème, s'il y en a un. Comme d'habitude, trois épreuves, trois fragments, un code à la fin pour demain.`);
+
+// ─── Épreuve 1 : cadran manuel ─────────────────────────────
+let dialAngle = 0;
+const TARGET_MIN = 165, TARGET_MAX = 195;
+(function initDial(){
+  const dial = document.getElementById('dial');
+  const needle = document.getElementById('dialNeedle');
+  let dragging = false;
+
+  function angleFromEvent(e){
+    const rect = dial.getBoundingClientRect();
+    const cx = rect.left + rect.width/2;
+    const cy = rect.top + rect.height/2;
+    const dx = e.clientX - cx;
+    const dy = e.clientY - cy;
+    let deg = Math.atan2(dy, dx) * 180 / Math.PI + 90;
+    if(deg < 0) deg += 360;
+    return deg;
+  }
+
+  dial.addEventListener('pointerdown', (e) => {
+    dragging = true;
+    dial.classList.add('grabbing');
+    dial.setPointerCapture(e.pointerId);
+  });
+  dial.addEventListener('pointermove', (e) => {
+    if(!dragging) return;
+    dialAngle = angleFromEvent(e);
+    // L'aiguille est dessinée vers le bas : +180° pour qu'elle pointe vers le doigt
+    needle.style.transform = 'translateX(-50%) rotate(' + (dialAngle + 180) + 'deg)';
+  });
+  const stopDrag = (e) => {
+    dragging = false;
+    dial.classList.remove('grabbing');
+    if(dial.hasPointerCapture(e.pointerId)) dial.releasePointerCapture(e.pointerId);
+  };
+  dial.addEventListener('pointerup', stopDrag);
+  dial.addEventListener('pointercancel', stopDrag);
+})();
+
+function checkDial(){
+  const fb = document.getElementById('feedback1');
+  const TOLERANCE = 4;
+  if(dialAngle >= TARGET_MIN - TOLERANCE && dialAngle <= TARGET_MAX + TOLERANCE){
+    fb.textContent = '✔ Capteur recalibré. Fragment récupéré : 03';
+    fb.className = 'feedback ok';
+    document.getElementById('dialBtn').disabled = true;
+    document.getElementById('step1').classList.add('done');
+    LUTYN.revealStep('step2');
+    LUTYN.scrollToEl('step2');
+  } else {
+    fb.textContent = '✘ Pas encore aligné avec la zone dorée. Ajuste et revalide.';
+    fb.className = 'feedback err';
+  }
+}
+
+// ─── Épreuve 2 : cibles simultanées ─────────────────────────
+let wave = 0;
+const TOTAL_WAVES = 4;
+let waveHitsNeeded = 0;
+let waveHits = 0;
+let waveTimeout = null;
+
+function startMulti(){
+  document.getElementById('multiStartBtn').style.display = 'none';
+  wave = 0;
+  document.getElementById('waveCount').textContent = '0';
+  spawnWave();
+}
+
+function spawnWave(){
+  wave++;
+  document.getElementById('waveCount').textContent = wave;
+  const area = document.getElementById('multiArea');
+  area.innerHTML = '';
+  const realCount = 2;
+  const fakeCount = 3;
+  waveHitsNeeded = realCount;
+  waveHits = 0;
+
+  const items = Array(realCount).fill('real').concat(Array(fakeCount).fill('fake'));
+  const areaRect = area.getBoundingClientRect();
+
+  items.forEach((type) => {
+    const el = document.createElement('div');
+    el.className = 'multi-target ' + type;
+    el.textContent = type === 'real' ? '✦' : '✕';
+    el.style.left = (Math.random() * Math.max(areaRect.width - 40, 10)) + 'px';
+    el.style.top = (Math.random() * Math.max(areaRect.height - 40, 10)) + 'px';
+    el.onclick = () => {
+      if(type === 'real'){
+        waveHits++;
+        el.remove();
+        if(waveHits >= waveHitsNeeded){
+          clearTimeout(waveTimeout);
+          waveSuccess();
+        }
+      } else {
+        el.style.opacity = '.3';
+        el.onclick = null;
+      }
+    };
+    area.appendChild(el);
+  });
+
+  waveTimeout = setTimeout(() => {
+    if(waveHits < waveHitsNeeded){
+      waveFail();
+    }
+  }, 2000);
+}
+
+function waveSuccess(){
+  const fb = document.getElementById('feedback2');
+  if(wave >= TOTAL_WAVES){
+    fb.textContent = '✔ Les ' + TOTAL_WAVES + ' vagues sont passées. Fragment récupéré : RISQUE';
+    fb.className = 'feedback ok';
+    document.getElementById('step2').classList.add('done');
+    LUTYN.revealStep('step3');
+    LUTYN.scrollToEl('step3');
+    startBalance();
+  } else {
+    fb.textContent = '✔ Vague ' + wave + ' réussie.';
+    fb.className = 'feedback ok';
+    setTimeout(spawnWave, 700);
+  }
+}
+
+function waveFail(){
+  document.getElementById('multiArea').innerHTML = '';
+  const fb = document.getElementById('feedback2');
+  fb.textContent = '✘ Pas assez de vraies alertes traitées à temps. On reprend au début.';
+  fb.className = 'feedback err';
+  document.getElementById('multiStartBtn').style.display = 'inline-block';
+  document.getElementById('multiStartBtn').textContent = 'Réessayer';
+}
+
+// ─── Épreuve 3 : maintien en équilibre ───────────────────────
+const BALANCE_GOAL = 5500;
+let balancePos = 10;
+let balanceAccumulated = 0;
+let balanceDragging = false;
+let balanceDone = false;
+let balanceDriftInterval, balanceTickInterval;
+
+function setBalanceCursor(pct){
+  balancePos = Math.max(0, Math.min(96, pct));
+  document.getElementById('balanceCursor').style.left = balancePos + '%';
+}
+
+// Écouteurs posés une seule fois au chargement (pas de minuteur ici)
+(function initBalanceControls(){
+  const track = document.getElementById('balanceTrack');
+  const cursor = document.getElementById('balanceCursor');
+  setBalanceCursor(10);
+
+  cursor.addEventListener('pointerdown', (e) => {
+    if(balanceDone) return;
+    balanceDragging = true;
+    cursor.setPointerCapture(e.pointerId);
+  });
+  cursor.addEventListener('pointermove', (e) => {
+    if(!balanceDragging) return;
+    const rect = track.getBoundingClientRect();
+    setBalanceCursor(((e.clientX - rect.left) / rect.width) * 100);
+  });
+  const stopDrag = (e) => {
+    balanceDragging = false;
+    if(cursor.hasPointerCapture(e.pointerId)) cursor.releasePointerCapture(e.pointerId);
+  };
+  cursor.addEventListener('pointerup', stopDrag);
+  cursor.addEventListener('pointercancel', stopDrag);
+})();
+
+// Démarre l'épreuve : appelé uniquement quand l'étape 3 devient visible
+function startBalance(){
+  const zone = document.getElementById('balanceZone');
+  clearInterval(balanceDriftInterval);
+  clearInterval(balanceTickInterval);
+  balanceAccumulated = 0;
+  balanceDone = false;
+  balanceDragging = false;
+  document.getElementById('balanceFill').style.width = '0%';
+  setBalanceCursor(10);
+  zone.style.left = '40%';
+
+  // la zone dérive lentement toute seule
+  let zoneLeft = 40;
+  let zoneDir = 1;
+  balanceDriftInterval = setInterval(() => {
+    if(balanceDone) return;
+    zoneLeft += zoneDir * 1.4;
+    if(zoneLeft > 70 || zoneLeft < 5) zoneDir *= -1;
+    zone.style.left = zoneLeft + '%';
+  }, 200);
+
+  balanceTickInterval = setInterval(() => {
+    if(balanceDone) return;
+    const zLeft = parseFloat(zone.style.left);
+    const zWidth = 20;
+    // Le temps ne compte que si le joueur tient le curseur ET qu'il est dans la zone
+    if(balanceDragging && balancePos >= zLeft && balancePos <= zLeft + zWidth){
+      balanceAccumulated += 100;
+      const pct = Math.min(100, (balanceAccumulated / BALANCE_GOAL) * 100);
+      document.getElementById('balanceFill').style.width = pct + '%';
+      if(balanceAccumulated >= BALANCE_GOAL){
+        balanceDone = true;
+        clearInterval(balanceDriftInterval);
+        clearInterval(balanceTickInterval);
+        const fb = document.getElementById('feedback3');
+        balanceDragging = false;
+        fb.textContent = '✔ Stabilisation tenue 5,5 secondes. Fragment récupéré : 226';
+        fb.className = 'feedback ok';
+        document.getElementById('step3').classList.add('done');
+        showFinal();
+        LUTYN.scrollToEl('finalBlock');
+      }
+    }
+  }, 100);
+}
+
+function showFinal(){
+  document.getElementById('fragments').innerHTML =
+    '<span class="fragment">03</span><span class="fragment">RISQUE</span><span class="fragment">226</span>';
+  document.getElementById('finalBlock').classList.add('visible');
+}
+
+function checkFinal(){
+  const val = document.getElementById('inputFinal').value.trim().toUpperCase().replace(/[\s-]/g,'');
+  const fb = document.getElementById('feedbackFinal');
+  if(val === '03RISQUE226'){
+    fb.textContent = '✔ Code accepté.';
+    fb.className = 'feedback ok';
+    document.getElementById('codeReveal').classList.add('visible');
+  } else {
+    fb.textContent = '✘ Code refusé. Relis les trois fragments ci-dessus.';
+    fb.className = 'feedback err';
+  }
+}
+
+function resetAll(){
+  dialAngle = 0;
+  document.getElementById('dialNeedle').style.transform = 'translateX(-50%) rotate(180deg)';
+  document.getElementById('dialBtn').disabled = false;
+  document.getElementById('feedback1').textContent = '';
+  document.getElementById('step1').classList.remove('done');
+
+  document.getElementById('step2').classList.remove('visible','done');
+  clearTimeout(waveTimeout);
+  document.getElementById('multiArea').innerHTML = '';
+  document.getElementById('multiStartBtn').style.display = 'inline-block';
+  document.getElementById('multiStartBtn').textContent = 'Lancer';
+  document.getElementById('waveCount').textContent = '0';
+  document.getElementById('feedback2').textContent = '';
+
+  document.getElementById('step3').classList.remove('visible','done');
+  balanceAccumulated = 0;
+  balanceDone = false;
+  balanceDragging = false;
+  document.getElementById('balanceFill').style.width = '0%';
+  document.getElementById('feedback3').textContent = '';
+  clearInterval(balanceDriftInterval);
+  clearInterval(balanceTickInterval);
+  setBalanceCursor(10);
+  document.getElementById('balanceZone').style.left = '40%';
+
+  document.getElementById('finalBlock').classList.remove('visible');
+  document.getElementById('feedbackFinal').textContent = '';
+  document.getElementById('inputFinal').value = '';
+  document.getElementById('codeReveal').classList.remove('visible');
+}
+</script>
+
+</body>
+</html>
