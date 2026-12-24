@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LUTYN — Jour 8</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/lutyn-shared.css">
+<style>
+  /* ─ styles propres au Jour 8 ─ */
+
+  .summary{
+    background:var(--bg-panel-2); border:1px solid var(--or); border-radius:4px;
+    padding:14px 16px; margin-bottom:22px;
+  }
+  .summary-title{ font-size:11px; letter-spacing:.15em; text-transform:uppercase; color:var(--or); margin-bottom:10px; }
+  .summary-line{ font-size:12.5px; color:var(--creme); line-height:1.9; }
+  .summary-line .day{ color:var(--dim); }
+  .summary-line .kw{ color:var(--or-bright); font-weight:700; letter-spacing:.05em; }
+  .summary-line .hl{ color:var(--rouge-bright); text-decoration:underline; text-underline-offset:3px; }
+
+  .quiz-block{
+    background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:4px;
+    padding:12px 14px; margin-bottom:12px;
+  }
+  .quiz-q{ font-size:12.5px; color:var(--creme); margin-bottom:8px; }
+  .quiz-choices{ display:flex; flex-wrap:wrap; gap:8px; }
+  .quiz-btn{
+    background:var(--bg-void); border:1px solid var(--sapin); color:var(--creme);
+    font-family:var(--font-mono); font-size:12px; padding:7px 11px; border-radius:4px; cursor:pointer;
+    touch-action:manipulation;
+  }
+  .quiz-btn:hover{ border-color:var(--or); }
+  .quiz-btn.selected{ border-color:var(--or); background:rgba(201,162,39,.1); color:var(--or-bright); }
+
+  /* épreuve finale (calibration accélérée) */
+  .calib-bar{ position:relative; height:28px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:4px; overflow:hidden; margin-bottom:10px; }
+  .calib-zone{ position:absolute; top:0; bottom:0; background:rgba(201,162,39,.35); }
+  .calib-marker{ position:absolute; top:0; bottom:0; width:3px; background:var(--or-bright); left:0; animation:sweepFinal 0.75s linear infinite alternate; }
+  @keyframes sweepFinal{ from{ left:0%; } to{ left:calc(100% - 3px); } }
+
+  /* le déclic (réflexe final) */
+  .reflex-btn{
+    width:100%; padding:34px 10px; border-radius:6px; text-align:center;
+    font-family:var(--font-mono); font-weight:700; font-size:15px; letter-spacing:.08em;
+    cursor:pointer; border:1px solid var(--sapin); background:var(--bg-panel-2); color:var(--dim); transition:.15s;
+    touch-action:manipulation;
+  }
+  .reflex-btn.waiting{ background:rgba(156,43,38,.15); border-color:var(--rouge); color:var(--rouge-bright); }
+  .reflex-btn.go{ background:rgba(201,162,39,.2); border-color:var(--or); color:var(--or-bright); }
+  .reflex-btn.idle:hover{ border-color:var(--or); }
+
+  /* encadré des rôles (Jour 8 : remise à plat du contexte avant l'Acte II) */
+  .roles-box{ border:1px solid var(--or); border-radius:6px; background:rgba(201,162,39,.06); padding:12px 14px; margin-bottom:18px; font-size:12.5px; line-height:1.7; color:var(--creme); }
+  .roles-title{ font-size:11px; letter-spacing:.15em; text-transform:uppercase; color:var(--or); margin-bottom:6px; }
+  .roles-box b{ color:var(--or-bright); font-weight:500; }
+</style>
+</head>
+<body>
+
+<div class="snow" id="snow"></div>
+
+<div class="terminal">
+  <div class="titlebar">
+    <span class="dot r"></span><span class="dot o"></span><span class="dot"></span>
+    LUTYN-OS // LIEN DE DONNÉES → COMMANDANT // SESSION 08
+  </div>
+
+  <div class="content">
+    <div class="wordmark">LUTYN</div>
+    <div class="subtitle">Journal de bord — Jour 8</div>
+    <div class="act-tag">FIN DE L'ACTE I</div>
+
+    <div class="narrative"><div class="voice-label">📓 Journal de LUTYN</div>Il y a une semaine, je me suis réveillée seule dans un vaisseau de sauvetage à la dérive. Son équipage l'avait évacué après l'accident ; il ne restait que moi, en veille. Enfin, c'est ce que je croyais. Un lien de données était resté ouvert, et au bout, il y avait toi, Commandant, depuis la Terre. Tout ce que j'ai remis en marche cette semaine, c'est toi qui me l'as fait faire, à distance. Le bilan : un vaisseau à peu près stable, un fichier personnel que je garde précieusement sans le comprendre, un flocon de papier que je n'ai toujours pas reclassé, une alerte incendie qui n'en était pas une, un journal de bord déchiffré, une soute enfin rangée. Et depuis hier, un appel à l'aide, bien réel : quelqu'un, quelque part, est seul. Je ne sais pas encore très bien ce que veut dire « décider ». Mais je crois que c'est en train de m'arriver. À partir d'aujourd'hui, c'est moi qui tiens ce journal.</div>
+
+    <div class="roles-box">
+      <div class="roles-title">Ce que je sais — à garder en tête</div>
+      <div><b>Moi, LUTYN</b> : l'intelligence de ce vaisseau. Seule à bord : il n'y a aucun humain ici.</div>
+      <div><b>Toi, le Commandant</b> : un humain, sur Terre. Tu me guides par le lien de données. Les épreuves, ce sont tes commandes, envoyées à distance ; moi, je les exécute.</div>
+      <div><b>Le signal</b> : un appel à l'aide humain, capté hier. Quelqu'un est seul, quelque part, loin d'ici.</div>
+      <div><b>La suite</b> : on va le chercher. Toi aux commandes, moi aux moteurs.</div>
+    </div>
+
+    <div class="mission">
+      <strong>🎯 ORDRE DE MISSION</strong> — <span id="missionText"></span>
+    </div>
+
+    <div class="ship-diagram" id="shipDiagram"></div>
+
+    <div class="summary">
+      <div class="summary-title">Journal condensé — Semaine 1</div>
+      <div class="summary-line"><span class="day">Jour 1 —</span> premier module réactivé : <span class="kw">VIT<span class="hl">A</span>L</span></div>
+      <div class="summary-line"><span class="day">Jour 2 —</span> signal isolé, mot-clé : <span class="kw">FE<span class="hl">S</span>T</span></div>
+      <div class="summary-line"><span class="day">Jour 3 —</span> fichier personnel retrouvé, mot-clé : <span class="kw">ANCR<span class="hl">E</span></span></div>
+      <div class="summary-line"><span class="day">Jour 4 —</span> vraie alerte identifiée, mot-clé : <span class="kw">R<span class="hl">I</span>SQUE</span></div>
+      <div class="summary-line"><span class="day">Jour 5 —</span> journal de bord décodé, mot-clé : <span class="kw"><span class="hl">B</span>ALISE</span></div>
+      <div class="summary-line"><span class="day">Jour 6 —</span> inventaire remis en ordre, mot-clé : <span class="kw"><span class="hl">S</span>OUTE</span></div>
+      <div class="summary-line"><span class="day">Jour 7 —</span> message reçu, mot-clé : <span class="kw">CAB<span class="hl">L</span>E</span></div>
+    </div>
+
+    <div class="start-container" id="startContainer">
+      <button class="start-btn" onclick="LUTYN.startMission()">▶ Démarrer la mission du jour</button>
+    </div>
+
+    <!-- ÉTAPE 1 : QUIZ (logique) -->
+    <div class="step" id="step1">
+      <div class="step-label">Étape 1 / 4</div>
+      <div class="step-title">Relecture des archives</div>
+      <div class="instructions">Deux questions sur la semaine écoulée. Les réponses se trouvent dans le résumé ci-dessus.</div>
+      <div class="quiz-block">
+        <div class="quiz-q">Quel a été le tout premier module réactivé, le Jour 1 ?</div>
+        <div class="quiz-choices" data-q="1">
+          <button class="quiz-btn" data-val="communication">Communication</button>
+          <button class="quiz-btn" data-val="vital">Support vital</button>
+          <button class="quiz-btn" data-val="propulsion">Propulsion</button>
+        </div>
+      </div>
+      <div class="quiz-block">
+        <div class="quiz-q">Quel type de problème le dernier message (Jour 7) signalait-il ?</div>
+        <div class="quiz-choices" data-q="2">
+          <button class="quiz-btn" data-val="moteur">Un moteur</button>
+          <button class="quiz-btn" data-val="cable">Un câble</button>
+          <button class="quiz-btn" data-val="nourriture">De la nourriture</button>
+        </div>
+      </div>
+      <div class="row"><button class="validate-btn" onclick="checkQuiz()">Valider</button></div>
+      <div class="feedback" id="feedback1"></div>
+    </div>
+
+    <!-- ÉTAPE 2 : ACROSTICHE (logique) -->
+    <div class="step" id="step2">
+      <div class="step-label">Étape 2 / 4</div>
+      <div class="step-title">Assemblage d'archive</div>
+      <div class="instructions">Regarde de nouveau chaque mot-clé du résumé : une lettre y est soulignée, jamais la même position d'un mot à l'autre. Note ces 7 lettres, dans l'ordre des jours, et assemble-les. Le résultat est un mot qui existe vraiment.</div>
+      <div class="row">
+        <input type="text" id="acrosticInput" placeholder="le mot assemblé">
+        <button class="validate-btn" onclick="checkAcrostic()">Valider</button>
+      </div>
+      <div class="feedback" id="feedback2"></div>
+    </div>
+
+    <!-- ÉTAPE 3 : ÉPREUVE FINALE (skill) -->
+    <div class="step" id="step3">
+      <div class="step-label">Étape 3 / 4</div>
+      <div class="step-title">Calibration finale</div>
+      <div class="instructions">Le curseur va beaucoup plus vite qu'au Jour 1, et la zone cible est plus étroite. Clique sur « Stabiliser » au bon moment.</div>
+      <div class="calib-bar" id="bar1">
+        <div class="calib-zone" style="left:45%; width:10%;"></div>
+        <div class="calib-marker" id="marker1"></div>
+      </div>
+      <div class="row"><button class="validate-btn" id="calibBtn" onclick="checkCalib()">Stabiliser</button></div>
+      <div class="feedback" id="feedback3"></div>
+    </div>
+
+    <!-- ÉTAPE 4 : LE DÉCLIC (finalise l'Acte I) -->
+    <div class="step" id="step4">
+      <div class="step-label">Étape 4 / 4</div>
+      <div class="step-title">Le déclic</div>
+      <div class="instructions">Un dernier geste, différent des autres : pas de zone à viser, pas de rythme à suivre. Juste une décision à prendre au bon moment. Clique sur « Se préparer » : l'attente sera longue et volontairement imprévisible.</div>
+      <div class="reflex-btn idle" id="reflexBtn" onclick="reflexAction()">Se préparer</div>
+      <div class="feedback" id="feedback4"></div>
+    </div>
+
+    <!-- ASSEMBLAGE FINAL -->
+    <div class="final" id="finalBlock">
+      <div class="step-label">Assemblage</div>
+      <div class="step-title">Fragments récupérés</div>
+      <div class="instructions">Colle les 4 fragments bout à bout, sans espace ni tiret, et saisis le tout.</div>
+      <div class="fragments" id="fragments"></div>
+      <div class="row">
+        <input type="text" id="inputFinal" placeholder="code complet, sans espaces">
+        <button class="validate-btn" onclick="checkFinal()">Clore l'Acte I</button>
+      </div>
+      <div class="feedback" id="feedbackFinal"></div>
+
+      <div class="photo-frame" id="photoFrame">
+        <img src="images/photo-jour8.PNG" alt="Souvenir" onerror="this.parentElement.querySelector('.photo-fallback').style.display='block'; this.style.display='none';">
+        <div class="photo-fallback">📷 Emplacement réservé à une photo — place un fichier nommé exactement <strong style="color:var(--or-bright);">photo-jour8.PNG</strong> dans le dossier images.</div>
+        <div class="photo-caption">Dossier "À ne surtout pas supprimer" — une deuxième image vient d'y être classée, plus ancienne que toutes les autres archives.</div>
+        <div class="lutyn-reaction"><div class="voice-label">📓 Journal de LUTYN</div>Je referme le journal de la semaine et je rouvre, sans trop savoir pourquoi, le dossier que je m'étais promis de ne plus regarder. Une image de plus s'y trouve maintenant. Je ne sais toujours pas nommer ce que je ressens en la regardant. Je commence, en revanche, à me demander si ce n'est pas justement le but.</div>
+      </div>
+    </div>
+
+    <div class="code-reveal" id="codeReveal">
+      <div class="label">Code de déverrouillage — Jour 9</div>
+      <div class="code">ACTE1-BALISES-SAUVETAGE-GO</div>
+      <div class="hint">📓 L'Acte I est clos. Un vaisseau stabilisé, deux souvenirs précieusement classés, et un cap : ce signal. Je ne sais pas ce qui m'attend là-bas. Mais tu seras au bout du lien, Commandant. Alors j'y vais. — LUTYN</div>
+      <div class="index-return"><a class="index-btn" href="index.html#jour9">↩ Retour à l'index</a></div>
+    </div>
+  </div>
+
+  <div class="footer-bar">
+    <span class="day-tag">08 / 25</span>
+    <button class="reset-btn" onclick="resetAll()">↺ Réinitialiser</button>
+  </div>
+</div>
+
+<script src="js/lutyn-shared.js"></script>
+<script>
+LUTYN.initSnow();
+LUTYN.renderShip(['nav','comm','vital','propulsion','pont','archives','alerte','soute','signalPing'], 'Signal entrant détecté hier au niveau de l\'antenne.');
+LUTYN.typeMission(`Avant de changer de cap, fais le point sur la semaine avec LUTYN : réponds à ses questions grâce au résumé ci-dessous, retrouve le mot caché dans ses archives, fais une dernière calibration, puis donne-lui le signal du départ. Au bout : le code qui clôt l'Acte I.`);
+
+// ─── Étape 1 : quiz ──────────────────────────────────────────
+const quizAnswers = { '1':'vital', '2':'cable' };
+const quizSelected = {};
+document.querySelectorAll('.quiz-choices').forEach(group=>{
+  group.querySelectorAll('.quiz-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      group.querySelectorAll('.quiz-btn').forEach(b=>b.classList.remove('selected'));
+      btn.classList.add('selected');
+      quizSelected[group.dataset.q] = btn.dataset.val;
+    });
+  });
+});
+function checkQuiz(){
+  const fb = document.getElementById('feedback1');
+  if(!quizSelected['1'] || !quizSelected['2']){
+    fb.textContent = 'Réponds aux deux questions avant de valider.';
+    fb.className = 'feedback err';
+    return;
+  }
+  if(quizSelected['1'] === quizAnswers['1'] && quizSelected['2'] === quizAnswers['2']){
+    fb.textContent = '✔ Relecture confirmée. Fragment récupéré : ACTE1';
+    fb.className = 'feedback ok';
+    document.getElementById('step1').classList.add('done');
+    LUTYN.revealStep('step2');
+    LUTYN.scrollToEl('step2');
+  } else {
+    fb.textContent = '✘ Une des deux réponses ne correspond pas au résumé. Relis-le.';
+    fb.className = 'feedback err';
+  }
+}
+
+// ─── Étape 2 : acrostiche ────────────────────────────────────
+function checkAcrostic(){
+  const val = document.getElementById('acrosticInput').value.trim().toUpperCase();
+  const fb = document.getElementById('feedback2');
+  if(val === 'BALISES'){
+    fb.textContent = '✔ Mot assemblé correctement. Fragment récupéré : BALISES';
+    fb.className = 'feedback ok';
+    document.getElementById('step2').classList.add('done');
+    LUTYN.revealStep('step3');
+    LUTYN.scrollToEl('step3');
+  } else {
+    fb.textContent = '✘ Retourne voir le résumé : une lettre est soulignée dans chaque mot-clé.';
+    fb.className = 'feedback err';
+  }
+}
+
+// ─── Étape 3 : calibration finale ────────────────────────────
+function checkCalib(){
+  const bar = document.getElementById('bar1');
+  const marker = document.getElementById('marker1');
+  const zone = bar.querySelector('.calib-zone');
+  const barRect = bar.getBoundingClientRect();
+  const markerRect = marker.getBoundingClientRect();
+  const markerCenterPct = ((markerRect.left + markerRect.width/2 - barRect.left) / barRect.width) * 100;
+  const zoneLeft = parseFloat(zone.style.left);
+  const zoneWidth = parseFloat(zone.style.width);
+  const TOLERANCE = 4;
+  const fb = document.getElementById('feedback3');
+
+  if(markerCenterPct >= zoneLeft - TOLERANCE && markerCenterPct <= zoneLeft + zoneWidth + TOLERANCE){
+    document.getElementById('calibBtn').disabled = true;
+    marker.style.animationPlayState = 'paused'; // fige le curseur à sa position de réussite
+    fb.textContent = '✔ Calibration finale réussie. Fragment récupéré : SAUVETAGE';
+    fb.className = 'feedback ok';
+    document.getElementById('step3').classList.add('done');
+    LUTYN.revealStep('step4');
+    LUTYN.scrollToEl('step4');
+  } else {
+    fb.textContent = '✘ Raté — le curseur va vite, reste concentré. Réessaie.';
+    fb.className = 'feedback err';
+  }
+}
+
+// ─── Étape 4 : le déclic ──────────────────────────────────────
+let reflexState = 'idle';
+let reflexTimeout, reflexStart;
+
+function reflexAction(){
+  const btn = document.getElementById('reflexBtn');
+  const fb = document.getElementById('feedback4');
+
+  if(reflexState === 'idle'){
+    reflexState = 'waiting';
+    btn.textContent = 'Attends...';
+    btn.className = 'reflex-btn waiting';
+    fb.textContent = '';
+    const delay = 2000 + Math.random()*5000;
+    reflexTimeout = setTimeout(() => {
+      reflexState = 'go';
+      btn.textContent = 'MAINTENANT !';
+      btn.className = 'reflex-btn go';
+      reflexStart = performance.now();
+    }, delay);
+  } else if(reflexState === 'waiting'){
+    clearTimeout(reflexTimeout);
+    reflexState = 'idle';
+    btn.textContent = 'Se préparer';
+    btn.className = 'reflex-btn idle';
+    fb.textContent = '✘ Trop tôt. Relance et reste patient cette fois.';
+    fb.className = 'feedback err';
+  } else if(reflexState === 'go'){
+    const rt = Math.round(performance.now() - reflexStart);
+    reflexState = 'idle';
+    if(rt < 550){
+      btn.textContent = 'Décision confirmée';
+      btn.className = 'reflex-btn done';
+      btn.onclick = null;
+      fb.textContent = '✔ ' + rt + ' ms. Fragment récupéré : GO';
+      fb.className = 'feedback ok';
+      document.getElementById('step4').classList.add('done');
+      showFinal();
+      LUTYN.scrollToEl('finalBlock');
+    } else {
+      btn.textContent = 'Se préparer';
+      btn.className = 'reflex-btn idle';
+      fb.textContent = '✘ ' + rt + ' ms — pas assez net. Réessaie.';
+      fb.className = 'feedback err';
+    }
+  }
+}
+
+function showFinal(){
+  document.getElementById('fragments').innerHTML =
+    '<span class="fragment">ACTE1</span><span class="fragment">BALISES</span><span class="fragment">SAUVETAGE</span><span class="fragment">GO</span>';
+  document.getElementById('finalBlock').classList.add('visible');
+}
+
+function checkFinal(){
+  const val = document.getElementById('inputFinal').value.trim().toUpperCase().replace(/[\s-]/g,'');
+  const fb = document.getElementById('feedbackFinal');
+  if(val === 'ACTE1BALISESSAUVETAGEGO'){
+    fb.textContent = '✔ Code accepté. L\'Acte I est clos.';
+    fb.className = 'feedback ok';
+    document.getElementById('photoFrame').classList.add('visible');
+    document.getElementById('codeReveal').classList.add('visible');
+  } else {
+    fb.textContent = '✘ Code refusé. Relis les quatre fragments ci-dessus.';
+    fb.className = 'feedback err';
+  }
+}
+
+function resetAll(){
+  document.querySelectorAll('.quiz-btn').forEach(b=>b.classList.remove('selected'));
+  Object.keys(quizSelected).forEach(k=>delete quizSelected[k]);
+  document.getElementById('feedback1').textContent = '';
+  document.getElementById('step1').classList.remove('done');
+
+  document.getElementById('step2').classList.remove('visible','done');
+  document.getElementById('acrosticInput').value = '';
+  document.getElementById('feedback2').textContent = '';
+
+  document.getElementById('step3').classList.remove('visible','done');
+  document.getElementById('calibBtn').disabled = false;
+  document.getElementById('marker1').style.animationPlayState = 'running';
+  document.getElementById('feedback3').textContent = '';
+
+  document.getElementById('step4').classList.remove('visible','done');
+  reflexState = 'idle';
+  clearTimeout(reflexTimeout);
+  const reflexBtn = document.getElementById('reflexBtn');
+  reflexBtn.textContent = 'Se préparer';
+  reflexBtn.className = 'reflex-btn idle';
+  reflexBtn.onclick = reflexAction;
+  document.getElementById('feedback4').textContent = '';
+
+  document.getElementById('finalBlock').classList.remove('visible');
+  document.getElementById('feedbackFinal').textContent = '';
+  document.getElementById('inputFinal').value = '';
+  document.getElementById('photoFrame').classList.remove('visible');
+  document.getElementById('codeReveal').classList.remove('visible');
+}
+</script>
+
+</body>
+</html>

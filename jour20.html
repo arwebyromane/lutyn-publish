@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LUTYN — Jour 20</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/lutyn-shared.css">
+<style>
+  /* ─ styles propres au Jour 20 (Acte III, épisode spécial) ─ */
+  .hud-line{ display:flex; justify-content:space-between; font-size:12px; color:var(--dim); margin-bottom:6px; gap:8px; }
+  .hud-line b{ color:var(--or-bright); }
+  .bar{ height:8px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:4px; overflow:hidden; margin-bottom:10px; }
+  .bar-fill{ height:100%; width:0%; background:var(--or); }
+  .bar-fill.time{ width:100%; background:var(--sapin-light); }
+  .play-canvas{ display:block; width:100%; max-width:420px; margin:0 auto 10px; background:#060907; border:1px solid var(--sapin); border-radius:6px; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+
+  /* épreuve 1 : journal de bord de la 2LOY */
+  .log-screen{ font-family:var(--font-mono); font-size:17px; letter-spacing:.12em; text-align:center; color:var(--or-bright); background:#060907; border:1px solid var(--sapin); border-radius:6px; padding:18px 10px; min-height:26px; margin-bottom:10px; word-break:break-word; }
+  .log-screen.scrambled{ color:var(--dim); }
+  .log-list{ font-family:var(--font-mono); font-size:11.5px; color:var(--creme); margin-top:10px; line-height:1.8; }
+  .log-list div::before{ content:'▸ '; color:var(--or); }
+
+  /* épreuve 2 : quiz */
+  .quiz-q{ margin-bottom:14px; }
+  .quiz-q .q{ font-size:13px; color:var(--creme); margin-bottom:6px; }
+  .quiz-opts{ display:flex; flex-direction:column; gap:6px; }
+  .quiz-opt{ text-align:left; font-family:var(--font-mono); font-size:12.5px; padding:9px 12px; border-radius:4px; border:1px solid var(--sapin-light); background:var(--bg-panel-2); color:var(--creme); cursor:pointer; touch-action:manipulation; }
+  .quiz-opt.sel{ border-color:var(--or-bright); background:rgba(201,162,39,.18); }
+  .quiz-opt.ok{ border-color:var(--sapin-light); background:rgba(47,107,80,.45); cursor:default; }
+  .quiz-opt.bad{ border-color:var(--rouge-bright); background:rgba(193,68,60,.25); }
+
+  /* épreuve 3 : mise au point */
+  .focus-photo{ text-align:center; margin-bottom:12px; overflow:hidden; border-radius:6px; }
+  .focus-photo img{ max-width:100%; border-radius:6px; border:2px solid var(--or); will-change:filter; }
+  .focus-meter{ position:relative; height:26px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:6px; margin-bottom:8px; overflow:hidden; }
+  .focus-band{ position:absolute; top:0; bottom:0; background:rgba(227,192,79,.25); border-left:2px solid var(--or-bright); border-right:2px solid var(--or-bright); will-change:left; }
+  .focus-needle{ position:absolute; top:-2px; bottom:-2px; width:4px; margin-left:-2px; background:var(--creme); box-shadow:0 0 8px rgba(242,232,213,.8); }
+  .focus-slider{ width:100%; margin:4px 0 12px; height:36px; accent-color:var(--or); touch-action:none; }
+  .focus-slider::-webkit-slider-thumb{ width:30px; height:30px; }
+
+  /* récits révélés */
+  .reveal{ display:none; margin-top:14px; padding:14px 16px; border:1.5px solid var(--or-bright); border-radius:6px; background:rgba(201,162,39,.08); font-size:13px; color:var(--creme); line-height:1.7; text-align:justify; }
+  .reveal.visible{ display:block; }
+  .reveal b{ color:var(--or-bright); }
+  .reveal.photo-holder{ padding:12px; text-align:center; }
+</style>
+</head>
+<body>
+
+<div class="snow" id="snow"></div>
+
+<div class="terminal">
+  <div class="titlebar">
+    <span class="dot r"></span><span class="dot o"></span><span class="dot"></span>
+    LUTYN-OS // LIEN DE DONNÉES → COMMANDANT // SESSION 20
+  </div>
+
+  <div class="content">
+    <div class="wordmark">LUTYN</div>
+    <div class="subtitle">Journal de bord — Jour 20</div>
+    <div class="special-tag">✦ ÉPISODE SPÉCIAL</div><div class="act-tag">ACTE III — LA RÉVÉLATION</div>
+
+    <div class="narrative"><div class="voice-label">📓 Journal de LUTYN</div>Ce matin, <span class="yname"></span> s'est installée face à ma caméra principale, une tasse de café entre les mains, sortie de la machine qu'elle a réparée. « Je t'ai promis une longue histoire. » Elle m'a d'abord ouvert le journal de bord de la 2LOY, maintenant que la navette est rallumée : « Lis d'abord. Je compléterai. »<br><br>Le journal est protégé par une sécurité civile toute simple : chaque entrée ne s'affiche qu'un court instant, et seul un humain qui la recopie peut la valider. Une IA, même très rapide, n'a pas le droit de le lire seule. Commandant, j'ai besoin de tes yeux.</div>
+
+    <div class="mission">
+      <strong>🎯 ORDRE DE MISSION</strong> — <span id="missionText"></span>
+    </div>
+
+    <div class="festive-ship" id="festiveShip"></div>
+
+    <div class="start-container" id="startContainer">
+      <button class="start-btn" onclick="LUTYN.startMission()">▶ Démarrer la mission du jour</button>
+    </div>
+
+    <!-- ÉPREUVE 1 : LE JOURNAL DE BORD DE LA 2LOY -->
+    <div class="step" id="step1">
+      <div class="step-label">Épreuve 1 / 4</div>
+      <div class="step-title">Le journal de bord de la 2LOY</div>
+      <div class="instructions">Chaque entrée du journal ne s'affiche qu'un instant avant de se brouiller. Lis-la, retiens-la, puis recopie-la et valide (les accents ne comptent pas). Si tu te trompes, l'entrée se rebrouille, mais tu peux la revoir autant de fois qu'il le faut. Cinq entrées.</div>
+      <div class="hud-line"><span>Entrée <b id="logNum">1</b> / 5</span><span id="logState"></span></div>
+      <div class="log-screen scrambled" id="logScreen">— — — — —</div>
+      <div class="row center"><button class="validate-btn" id="logShowBtn" onclick="showEntry()">Afficher l'entrée</button></div>
+      <div class="row">
+        <input type="text" id="logInput" placeholder="recopie l'entrée" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" disabled>
+        <button class="validate-btn" id="logCheckBtn" onclick="checkEntry()" disabled>Valider</button>
+      </div>
+      <div class="feedback" id="feedback1"></div>
+      <div class="log-list" id="logList"></div>
+      <div class="reveal" id="story1"><div class="voice-label">📓 Journal de LUTYN</div>Sa navette est tombée en panne loin de tout. Ses capteurs ont trouvé un vaisseau de sauvetage vide, en veille : moi. Elle m'a réveillée, puis elle a branché mon canal de commandement sur la seule personne en qui elle avait une confiance absolue, sur Terre : toi. C'est elle qui t'a mis au bout de mon lien. Et mon dossier « À ne surtout pas supprimer », c'est elle qui me l'a confié.<br><br><b>« J'ai donc été recrutée sans entretien d'embauche. »</b> Elle rit. « Et vous avez été parfaits, tous les deux. »</div>
+    </div>
+
+    <!-- ÉPREUVE 2 : CE QUE LUTYN SAIT -->
+    <div class="step" id="step2">
+      <div class="step-label">Épreuve 2 / 4</div>
+      <div class="step-title">Ce que LUTYN sait</div>
+      <div class="instructions">LUTYN veut s'assurer qu'elle a bien tout compris, et que toi aussi. Elle a rédigé un petit questionnaire : choisis une réponse par question, puis valide. Les mauvaises réponses s'effacent, les bonnes restent acquises.</div>
+      <div id="quiz"></div>
+      <div class="row center"><button class="validate-btn" id="quizBtn" onclick="checkQuiz()">Valider les réponses</button></div>
+      <div class="feedback" id="feedback2"></div>
+    </div>
+
+    <!-- ÉPREUVE 3 : LA MISE AU POINT -->
+    <div class="step" id="step3">
+      <div class="step-label">Épreuve 3 / 4</div>
+      <div class="step-title">La mise au point</div>
+      <div class="instructions"><span class="yname"></span> sort la quatrième photo de la boîte, mais elle ne la tend pas tout de suite : « Celle-là, je veux que ce soit lui qui la règle. » Elle la tient devant la caméra principale de LUTYN, qui n'a jamais fait de mise au point d'aussi près. L'image est floue, et la bonne netteté se déplace sans cesse. Fais glisser le curseur pour garder l'aiguille dans la bande dorée : plus tu y restes, plus l'image devient nette. Il faut <b id="focusGoalTxt">7</b> secondes au total dans la bande.</div>
+      <div class="reveal photo-holder" id="photoHolder">
+        <div class="photo-frame visible">
+          <div class="focus-photo"><img id="focusImg" data-photo="images/photo-jour20" alt="Année 4"></div>
+          <div class="photo-fallback">📷 Emplacement réservé à une photo — place un fichier nommé <strong style="color:var(--or-bright);">photo-jour20</strong> (.PNG ou .jpg) dans le dossier images.</div>
+          <div class="photo-caption">Boîte à souvenirs — Année 4.</div>
+        </div>
+      </div>
+      <div class="hud-line"><span>Netteté</span><span>Temps restant : <b id="focusLeft">40</b> s</span></div>
+      <div class="bar"><div class="bar-fill" id="focusFill"></div></div>
+      <div class="bar"><div class="bar-fill time" id="focusTime"></div></div>
+      <div class="focus-meter"><div class="focus-band" id="focusBand"></div><div class="focus-needle" id="focusNeedle"></div></div>
+      <input type="range" class="focus-slider" id="focusSlider" min="0" max="100" step="0.1" value="50" disabled>
+      <div class="row center"><button class="validate-btn" id="focusStartBtn" onclick="startFocus()">Lancer la mise au point</button></div>
+      <div class="feedback" id="feedback3"></div>
+      <div class="reveal" id="story3"><div class="voice-label">📓 Journal de LUTYN</div>« Année quatre. » <span class="yname"></span> regarde longtemps la photo, enfin nette. Puis elle dit, sans la quitter des yeux : <b>« Je ne suis pas venue jusqu'ici pour être sauvée. Je veux rentrer. Le retrouver. Pour Noël. »</b> Je n'ai pas besoin de demander qui est « le ». Il est au bout de mon lien depuis vingt jours. Elle accroche la photo dans la coursive, avec les trois autres, et je fais le calcul : la Terre, d'ici le 25. C'est serré. Ce n'est pas impossible.</div>
+    </div>
+
+    <!-- ÉPREUVE 4 : CAP SUR LA TERRE -->
+    <div class="step" id="step4">
+      <div class="step-label">Épreuve 4 / 4</div>
+      <div class="step-title">Cap sur la Terre</div>
+      <div class="instructions">Pour rentrer à temps, l'ordinateur de navigation doit verrouiller un nouveau cap : la Terre. D'ici, ce n'est qu'un point bleu, et le vaisseau, alourdi par la 2LOY amarrée, a du mal à se stabiliser : dans le viseur, la Terre ne tient pas en place. Fais glisser ton doigt pour garder le viseur sur elle pendant <b id="trackGoalTxt">6</b> secondes au total, avant la fin du temps imparti.</div>
+      <div class="hud-line"><span>Verrouillage</span><span>Temps restant : <b id="trackLeft">30</b> s</span></div>
+      <div class="bar"><div class="bar-fill" id="trackFill"></div></div>
+      <div class="bar"><div class="bar-fill time" id="trackTime"></div></div>
+      <canvas class="play-canvas" id="trackCanvas"></canvas>
+      <div class="row center"><button class="validate-btn" id="trackStartBtn" onclick="startTrack()">Ouvrir le viseur</button></div>
+      <div class="feedback" id="feedback4"></div>
+    </div>
+
+    <!-- ASSEMBLAGE FINAL -->
+    <div class="final" id="finalBlock">
+      <div class="step-label">Assemblage</div>
+      <div class="step-title">Fragments récupérés</div>
+      <div class="instructions">Colle les 4 fragments bout à bout, sans espace ni tiret, et saisis le tout.</div>
+      <div class="fragments" id="fragments"></div>
+      <div class="row">
+        <input type="text" id="inputFinal" placeholder="code complet, sans espaces" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+        <button class="validate-btn" onclick="checkFinal()">Valider</button>
+      </div>
+      <div class="feedback" id="feedbackFinal"></div>
+    </div>
+
+    <div class="code-reveal" id="codeReveal">
+      <div class="label">Code de déverrouillage — Jour 21</div>
+      <div class="code">REVEIL-20-NOEL-TERRE</div>
+      <div class="hint">📓 Je sais enfin qui m'a réveillée, et pourquoi. Je sais aussi pourquoi tu es là, Commandant : quelqu'un t'a choisi, et je commence à comprendre pourquoi. Demain, demi-tour. Cinq jours pour rentrer avant Noël. D'après mes calculs, c'est serré. D'après <span class="yname"></span>, on n'est jamais en retard pour ce genre de choses. Je n'ai trouvé aucune formule pour le vérifier, alors je vais lui faire confiance. — LUTYN</div>
+      <div class="index-return"><a class="index-btn" href="index.html#jour21">↩ Retour à l'index</a></div>
+    </div>
+  </div>
+
+  <div class="footer-bar">
+    <span class="day-tag">20 / 25</span>
+    <button class="reset-btn" onclick="resetAll()">↺ Réinitialiser</button>
+  </div>
+</div>
+
+<script src="js/lutyn-shared.js"></script>
+<script>
+LUTYN.initSnow();
+const Y = LUTYN.crewName();
+// Acte III — Jour 20 : trois photos accrochées au départ ; la quatrième (reconstituée à l'épreuve 3) après le code final
+const SHIP_CAPTION_START = 'Trois photos accrochées : années 1 à 3. Le grelot brille au sommet de l\'antenne, et la 2LOY est rallumée.';
+const SHIP_CAPTION_END = 'Quatrième photo accrochée : année 4. Nouveau cap : la Terre. Encore cinq photos d\'ici Noël.';
+LUTYN.renderShipFestive(3, SHIP_CAPTION_START, { grelot: true });
+LUTYN.typeMission(`Aujourd'hui, ${Y} raconte tout. Recopie les entrées du journal de bord de la 2LOY, vérifie que LUTYN a bien tout compris, fais la mise au point de sa caméra, puis aide-la à verrouiller un nouveau cap. Au bout : un code.`);
+
+const IS_TOUCH = window.matchMedia('(pointer: coarse)').matches;
+const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
+
+// ─── Épreuve 1 : journal de bord de la 2LOY (lecture éclair) ─
+const ENTRIES = ['NAVETTE EN PANNE', 'VAISSEAU VIDE EN VEILLE', 'RÉVEIL DE SON IA', 'CANAL DE COMMANDEMENT', 'BRANCHÉ SUR LUI'];
+const SHOW_BASE = IS_TOUCH ? 900 : 700, SHOW_PER_CHAR = IS_TOUCH ? 60 : 48;   // ms d'affichage
+let log = { n: 0, timer: null, shown: false };
+
+function scramble(len){
+  const g = '#%&$@*+=?/<>░▒▓';
+  let s = '';
+  for(let i = 0; i < len; i++) s += g[Math.floor(Math.random() * g.length)];
+  return s;
+}
+
+function showEntry(){
+  clearTimeout(log.timer);
+  const e = ENTRIES[log.n];
+  const scr = document.getElementById('logScreen');
+  scr.textContent = e;
+  scr.classList.remove('scrambled');
+  document.getElementById('logShowBtn').disabled = true;
+  document.getElementById('feedback1').textContent = '';
+  log.timer = setTimeout(() => {
+    scr.textContent = scramble(e.length);
+    scr.classList.add('scrambled');
+    const btn = document.getElementById('logShowBtn');
+    btn.disabled = false; btn.textContent = 'Revoir l\'entrée';
+    const inp = document.getElementById('logInput');
+    inp.disabled = false; document.getElementById('logCheckBtn').disabled = false;
+    inp.focus();
+  }, SHOW_BASE + SHOW_PER_CHAR * e.length);
+}
+
+function checkEntry(){
+  const inp = document.getElementById('logInput');
+  const fb = document.getElementById('feedback1');
+  if(norm(inp.value) === norm(ENTRIES[log.n])){
+    const line = document.createElement('div');
+    line.textContent = 'ENTRÉE ' + (log.n + 1) + ' · ' + ENTRIES[log.n];
+    document.getElementById('logList').appendChild(line);
+    log.n++;
+    inp.value = '';
+    if(log.n === ENTRIES.length){
+      inp.disabled = true; document.getElementById('logCheckBtn').disabled = true;
+      document.getElementById('logShowBtn').style.display = 'none';
+      document.getElementById('logScreen').textContent = 'JOURNAL OUVERT';
+      document.getElementById('logScreen').classList.remove('scrambled');
+      fb.textContent = '✔ Cinq entrées recopiées. Le journal de la 2LOY est ouvert. Fragment récupéré : REVEIL';
+      fb.className = 'feedback ok';
+      document.getElementById('step1').classList.add('done');
+      document.getElementById('story1').classList.add('visible');
+      LUTYN.revealStep('step2');
+      LUTYN.scrollToEl('story1');
+      return;
+    }
+    document.getElementById('logNum').textContent = log.n + 1;
+    fb.textContent = '✔ Entrée validée. Suivante.';
+    fb.className = 'feedback ok';
+    inp.disabled = true; document.getElementById('logCheckBtn').disabled = true;
+    const btn = document.getElementById('logShowBtn');
+    btn.textContent = 'Afficher l\'entrée suivante';
+    document.getElementById('logScreen').textContent = '— — — — —';
+  } else {
+    fb.textContent = '✘ Ce n\'est pas ça. L\'entrée se rebrouille : revois-la et recommence.';
+    fb.className = 'feedback err';
+    document.getElementById('logScreen').textContent = scramble(ENTRIES[log.n].length);
+  }
+}
+document.getElementById('logInput').addEventListener('keydown', e => { if(e.key === 'Enter') checkEntry(); });
+
+// ─── Épreuve 2 : ce que LUTYN sait (quiz de compréhension) ──
+const QUIZ = [
+  { q: 'Qui a réveillé LUTYN, le premier jour ?', o: ['Un protocole automatique', `${Y}, depuis la 2LOY`, 'Le Commandant'], a: 1 },
+  { q: 'Pourquoi le lien de LUTYN mène-t-il au Commandant ?', o: ['Par pur hasard', `${Y} l'a branché sur la personne en qui elle a confiance`, 'Il a répondu à une petite annonce'], a: 1 },
+  { q: 'Où se trouve le Commandant ?', o: ['À bord du vaisseau', 'Sur Terre', 'Dans la 2LOY'], a: 1 },
+  { q: 'Qui a glissé la carte du ciel et la première photo dans les archives de LUTYN ?', o: ['LUTYN elle-même', 'L\'ancien équipage', Y], a: 2 },
+  { q: 'Qu\'est-ce qui tintait dans le signal capté le septième jour ?', o: ['Une alarme', 'Un grelot', 'Une cuillère dans une tasse'], a: 1 }
+];
+let quizSel = [], quizOk = [], quizOrder = [];
+
+function buildQuiz(){
+  quizSel = QUIZ.map(() => -1);
+  quizOk = QUIZ.map(() => false);
+  quizOrder = QUIZ.map(q => q.o.map((_, i) => i).sort(() => Math.random() - 0.5));
+  const box = document.getElementById('quiz');
+  box.innerHTML = '';
+  QUIZ.forEach((item, qi) => {
+    const d = document.createElement('div');
+    d.className = 'quiz-q';
+    d.innerHTML = `<div class="q">${qi + 1}. ${item.q}</div><div class="quiz-opts"></div>`;
+    const opts = d.querySelector('.quiz-opts');
+    quizOrder[qi].forEach(oi => {
+      const b = document.createElement('button');
+      b.className = 'quiz-opt';
+      b.textContent = item.o[oi];
+      b.dataset.q = qi; b.dataset.o = oi;
+      b.addEventListener('click', () => {
+        if(quizOk[qi]) return;
+        quizSel[qi] = oi;
+        opts.querySelectorAll('.quiz-opt').forEach(x => x.classList.remove('sel', 'bad'));
+        b.classList.add('sel');
+      });
+      opts.appendChild(b);
+    });
+    box.appendChild(d);
+  });
+}
+
+function checkQuiz(){
+  const fb = document.getElementById('feedback2');
+  if(quizSel.some((s, i) => s < 0 && !quizOk[i])){
+    fb.textContent = '✘ Réponds à toutes les questions avant de valider.';
+    fb.className = 'feedback err';
+    return;
+  }
+  let wrong = 0;
+  QUIZ.forEach((item, qi) => {
+    if(quizOk[qi]) return;
+    const btn = document.querySelector(`.quiz-opt[data-q="${qi}"][data-o="${quizSel[qi]}"]`);
+    btn.classList.remove('sel');
+    if(quizSel[qi] === item.a){ quizOk[qi] = true; btn.classList.add('ok'); }
+    else { wrong++; btn.classList.add('bad'); quizSel[qi] = -1; }
+  });
+  if(wrong === 0){
+    fb.textContent = '✔ Tout est juste. LUTYN met à jour sa fiche « Ce que je sais » : il n\'y a plus de question ouverte. Fragment récupéré : 20';
+    fb.className = 'feedback ok';
+    document.getElementById('quizBtn').style.display = 'none';
+    document.getElementById('step2').classList.add('done');
+    LUTYN.revealStep('step3');
+    document.getElementById('photoHolder').classList.add('visible');
+    setBlur(14);
+    LUTYN.scrollToEl('step3');
+  } else {
+    fb.textContent = '✘ ' + wrong + (wrong > 1 ? ' réponses fausses' : ' réponse fausse') + ' (en rouge). Corrige et valide à nouveau.';
+    fb.className = 'feedback err';
+  }
+}
+buildQuiz();
+
+// ─── Épreuve 3 : la mise au point (suivre la netteté) ───────
+const FOCUS_GOAL = 7000, FOCUS_LIMIT = 40000;
+const FOCUS_ZONE = IS_TOUCH ? 9 : 7;     // demi-largeur de la bande dorée (sur 100)
+let focus = null, focusRaf = null;
+
+function setBlur(px){ document.getElementById('focusImg').style.filter = px > 0.05 ? `blur(${px.toFixed(1)}px)` : 'none'; }
+function focusTarget(t){ return 50 + 30 * Math.sin(t * 0.7) + 12 * Math.sin(t * 1.9 + 2); }
+
+function startFocus(){
+  cancelAnimationFrame(focusRaf);
+  focus = { t: Math.random() * 6, ok: 0, elapsed: 0, last: performance.now(), running: true };
+  const sl = document.getElementById('focusSlider');
+  sl.disabled = false;
+  document.getElementById('focusStartBtn').style.display = 'none';
+  document.getElementById('feedback3').textContent = '';
+  focusRaf = requestAnimationFrame(focusTick);
+}
+
+function focusTick(now){
+  if(!focus || !focus.running) return;
+  const dt = Math.min(60, now - focus.last);
+  focus.last = now;
+  focus.elapsed += dt;
+  focus.t += dt / 1000 * (1 + 0.5 * focus.ok / FOCUS_GOAL);
+  const target = focusTarget(focus.t);
+  const v = parseFloat(document.getElementById('focusSlider').value);
+  const d = Math.abs(v - target);
+  if(d <= FOCUS_ZONE) focus.ok += dt;
+  const prog = Math.min(1, focus.ok / FOCUS_GOAL);
+  setBlur((1 - prog) * (4 + Math.min(10, d * 0.45)));
+  const band = document.getElementById('focusBand');
+  band.style.left = (target - FOCUS_ZONE) + '%';
+  band.style.width = (FOCUS_ZONE * 2) + '%';
+  document.getElementById('focusNeedle').style.left = v + '%';
+  document.getElementById('focusFill').style.width = (prog * 100) + '%';
+  const left = Math.max(0, FOCUS_LIMIT - focus.elapsed);
+  document.getElementById('focusLeft').textContent = Math.ceil(left / 1000);
+  document.getElementById('focusTime').style.width = (left / FOCUS_LIMIT * 100) + '%';
+  if(prog >= 1){ endFocus(true); return; }
+  if(left <= 0){ endFocus(false); return; }
+  focusRaf = requestAnimationFrame(focusTick);
+}
+
+function endFocus(success){
+  focus.running = false;
+  cancelAnimationFrame(focusRaf);
+  document.getElementById('focusSlider').disabled = true;
+  const fb = document.getElementById('feedback3');
+  if(success){
+    setBlur(0);
+    fb.textContent = '✔ Mise au point terminée : la photo est parfaitement nette. Fragment récupéré : NOEL';
+    fb.className = 'feedback ok';
+    document.getElementById('step3').classList.add('done');
+    document.getElementById('story3').classList.add('visible');
+    LUTYN.revealStep('step4');
+    LUTYN.scrollToEl('story3');
+  } else {
+    setBlur(14);
+    fb.textContent = '✘ Temps écoulé : l\'image est retombée dans le flou. Recommence.';
+    fb.className = 'feedback err';
+    const btn = document.getElementById('focusStartBtn');
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Relancer la mise au point';
+  }
+}
+(function initFocus(){
+  document.getElementById('focusBand').style.left = (50 - FOCUS_ZONE) + '%';
+  document.getElementById('focusBand').style.width = (FOCUS_ZONE * 2) + '%';
+  document.getElementById('focusNeedle').style.left = '50%';
+})();
+
+// ─── Épreuve 4 : cap sur la Terre (poursuite au viseur) ─────
+const TRACK_GOAL = 6000, TRACK_LIMIT = 30000;
+const TRACK_R = IS_TOUCH ? 30 : 24;
+const trackCv = (function(){
+  const c = document.getElementById('trackCanvas');
+  const W = 360, H = 300, dpr = Math.max(1, window.devicePixelRatio || 1);
+  c.width = W * dpr; c.height = H * dpr; c.style.aspectRatio = W + ' / ' + H;
+  const ctx = c.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { c, ctx, W, H };
+})();
+const STARS = Array.from({ length: 60 }, () => ({ x: Math.random() * 360, y: Math.random() * 300, r: Math.random() * 1.3 + 0.3 }));
+let track = null, trackRaf = null;
+
+function earthPos(t, ph){
+  return {
+    x: 180 + 118 * Math.sin(0.9 * t + ph[0]) + 30 * Math.sin(2.3 * t + ph[1]),
+    y: 150 + 88 * Math.sin(0.7 * t + ph[2]) + 24 * Math.sin(1.9 * t + ph[3])
+  };
+}
+
+function drawTrack(){
+  const { ctx, W, H } = trackCv;
+  ctx.clearRect(0, 0, W, H);
+  const drift = track ? track.t * 6 : 0;
+  STARS.forEach(s => {
+    ctx.fillStyle = 'rgba(242,232,213,.55)';
+    ctx.fillRect((s.x + drift) % W, s.y, s.r, s.r);
+  });
+  if(!track) return;
+  const e = earthPos(track.t, track.ph);
+  const g = ctx.createRadialGradient(e.x, e.y, 1, e.x, e.y, 16);
+  g.addColorStop(0, 'rgba(90,169,230,.7)'); g.addColorStop(1, 'rgba(90,169,230,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(e.x, e.y, 16, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#5aa9e6'; ctx.beginPath(); ctx.arc(e.x, e.y, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#7fd3a4'; ctx.beginPath(); ctx.arc(e.x - 1.5, e.y - 1, 2.2, 0, Math.PI * 2); ctx.fill();
+  // viseur
+  const col = track.on ? '#e3c04f' : '#f2e8d5';
+  ctx.strokeStyle = col; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.arc(track.rx, track.ry, TRACK_R, 0, Math.PI * 2); ctx.stroke();
+  [[-1,0],[1,0],[0,-1],[0,1]].forEach(([dx, dy]) => {
+    ctx.beginPath();
+    ctx.moveTo(track.rx + dx * (TRACK_R - 8), track.ry + dy * (TRACK_R - 8));
+    ctx.lineTo(track.rx + dx * (TRACK_R + 8), track.ry + dy * (TRACK_R + 8));
+    ctx.stroke();
+  });
+}
+
+function startTrack(){
+  cancelAnimationFrame(trackRaf);
+  track = { t: 0, ph: [Math.random() * 6, Math.random() * 6, Math.random() * 6, Math.random() * 6], rx: 180, ry: 150, ok: 0, elapsed: 0, last: performance.now(), running: true, on: false };
+  document.getElementById('trackStartBtn').style.display = 'none';
+  document.getElementById('feedback4').textContent = '';
+  trackRaf = requestAnimationFrame(trackTick);
+}
+
+function trackPointer(e){
+  if(!track || !track.running) return;
+  if(e.pointerType !== 'mouse' && e.type === 'pointermove' && e.buttons === 0) return;
+  e.preventDefault();
+  const r = trackCv.c.getBoundingClientRect();
+  track.rx = (e.clientX - r.left) / r.width * trackCv.W;
+  track.ry = (e.clientY - r.top) / r.height * trackCv.H;
+}
+trackCv.c.addEventListener('pointerdown', e => { try{ trackCv.c.setPointerCapture(e.pointerId); }catch(_){} trackPointer(e); });
+trackCv.c.addEventListener('pointermove', trackPointer);
+
+function trackTick(now){
+  if(!track || !track.running) return;
+  const dt = Math.min(60, now - track.last);
+  track.last = now;
+  track.elapsed += dt;
+  track.t += dt / 1000 * (0.8 + 0.5 * track.ok / TRACK_GOAL);
+  const e = earthPos(track.t, track.ph);
+  track.on = Math.hypot(e.x - track.rx, e.y - track.ry) <= TRACK_R;
+  if(track.on) track.ok += dt;
+  document.getElementById('trackFill').style.width = Math.min(100, track.ok / TRACK_GOAL * 100) + '%';
+  const left = Math.max(0, TRACK_LIMIT - track.elapsed);
+  document.getElementById('trackLeft').textContent = Math.ceil(left / 1000);
+  document.getElementById('trackTime').style.width = (left / TRACK_LIMIT * 100) + '%';
+  drawTrack();
+  if(track.ok >= TRACK_GOAL){ endTrack(true); return; }
+  if(left <= 0){ endTrack(false); return; }
+  trackRaf = requestAnimationFrame(trackTick);
+}
+
+function endTrack(success){
+  track.running = false;
+  cancelAnimationFrame(trackRaf);
+  const fb = document.getElementById('feedback4');
+  if(success){
+    fb.textContent = '✔ Cap verrouillé : la Terre. Demi-tour programmé pour demain. Fragment récupéré : TERRE';
+    fb.className = 'feedback ok';
+    document.getElementById('step4').classList.add('done');
+    showFinal();
+    LUTYN.scrollToEl('finalBlock');
+  } else {
+    fb.textContent = '✘ Temps écoulé : la Terre est sortie du viseur trop souvent. Recommence.';
+    fb.className = 'feedback err';
+    const btn = document.getElementById('trackStartBtn');
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Rouvrir le viseur';
+  }
+}
+drawTrack();
+
+// ─── Assemblage final ───────────────────────────────────────
+function showFinal(){
+  document.getElementById('fragments').innerHTML =
+    '<span class="fragment">REVEIL</span><span class="fragment">20</span><span class="fragment">NOEL</span><span class="fragment">TERRE</span>';
+  document.getElementById('finalBlock').classList.add('visible');
+}
+
+function checkFinal(){
+  const val = norm(document.getElementById('inputFinal').value).replace(/ /g, '');
+  const fb = document.getElementById('feedbackFinal');
+  if(val === 'REVEIL20NOELTERRE'){
+    fb.textContent = '✔ Code accepté.';
+    fb.className = 'feedback ok';
+    LUTYN.renderShipFestive(4, SHIP_CAPTION_END, { grelot: true });
+    document.getElementById('codeReveal').classList.add('visible');
+    LUTYN.scrollToEl('codeReveal');
+  } else {
+    fb.textContent = '✘ Code refusé. Relis les quatre fragments ci-dessus.';
+    fb.className = 'feedback err';
+  }
+}
+
+// Mode « Relire l'histoire » (jour déjà terminé) : photo nette et quatrième boule accrochée
+window.lutynReviewExtras = () => {
+  ['story1', 'photoHolder', 'story3'].forEach(id => document.getElementById(id).classList.add('visible'));
+  setBlur(0);
+  LUTYN.renderShipFestive(4, SHIP_CAPTION_END, { grelot: true });
+};
+
+function resetAll(){
+  clearTimeout(log.timer);
+  log = { n: 0, timer: null, shown: false };
+  document.getElementById('logNum').textContent = '1';
+  document.getElementById('logScreen').textContent = '— — — — —';
+  document.getElementById('logScreen').classList.add('scrambled');
+  const sb = document.getElementById('logShowBtn');
+  sb.style.display = 'inline-block'; sb.disabled = false; sb.textContent = 'Afficher l\'entrée';
+  document.getElementById('logInput').value = '';
+  document.getElementById('logInput').disabled = true;
+  document.getElementById('logCheckBtn').disabled = true;
+  document.getElementById('logList').innerHTML = '';
+  document.getElementById('feedback1').textContent = '';
+  document.getElementById('step1').classList.remove('done');
+  document.getElementById('story1').classList.remove('visible');
+
+  document.getElementById('step2').classList.remove('visible','done');
+  buildQuiz();
+  document.getElementById('quizBtn').style.display = 'inline-block';
+  document.getElementById('feedback2').textContent = '';
+
+  document.getElementById('step3').classList.remove('visible','done');
+  if(focus) focus.running = false;
+  cancelAnimationFrame(focusRaf);
+  focus = null;
+  document.getElementById('photoHolder').classList.remove('visible');
+  setBlur(14);
+  document.getElementById('focusSlider').value = 50;
+  document.getElementById('focusSlider').disabled = true;
+  document.getElementById('focusFill').style.width = '0%';
+  document.getElementById('focusTime').style.width = '100%';
+  document.getElementById('focusLeft').textContent = Math.round(FOCUS_LIMIT / 1000);
+  document.getElementById('focusStartBtn').style.display = 'inline-block';
+  document.getElementById('focusStartBtn').textContent = 'Lancer la mise au point';
+  document.getElementById('feedback3').textContent = '';
+  document.getElementById('story3').classList.remove('visible');
+
+  document.getElementById('step4').classList.remove('visible','done');
+  if(track) track.running = false;
+  cancelAnimationFrame(trackRaf);
+  track = null;
+  drawTrack();
+  document.getElementById('trackFill').style.width = '0%';
+  document.getElementById('trackTime').style.width = '100%';
+  document.getElementById('trackLeft').textContent = Math.round(TRACK_LIMIT / 1000);
+  document.getElementById('trackStartBtn').style.display = 'inline-block';
+  document.getElementById('trackStartBtn').textContent = 'Ouvrir le viseur';
+  document.getElementById('feedback4').textContent = '';
+
+  document.getElementById('finalBlock').classList.remove('visible');
+  document.getElementById('feedbackFinal').textContent = '';
+  document.getElementById('inputFinal').value = '';
+  document.getElementById('codeReveal').classList.remove('visible');
+  LUTYN.renderShipFestive(3, SHIP_CAPTION_START, { grelot: true });
+}
+setBlur(14);
+</script>
+
+</body>
+</html>

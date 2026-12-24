@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LUTYN — Jour 21</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/lutyn-shared.css">
+<style>
+  /* ─ styles propres au Jour 21 (Acte III) ─ */
+  .hud-line{ display:flex; justify-content:space-between; font-size:12px; color:var(--dim); margin-bottom:6px; gap:8px; }
+  .hud-line b{ color:var(--or-bright); }
+  .bar{ height:8px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:4px; overflow:hidden; margin-bottom:10px; }
+  .bar-fill{ height:100%; width:0%; background:var(--or); }
+  .bar-fill.time{ width:100%; background:var(--sapin-light); }
+  .play-canvas{ display:block; width:100%; max-width:420px; margin:0 auto 10px; background:#030504; border:1px solid var(--sapin); border-radius:6px; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+
+  /* épreuve 1 : le demi-tour */
+  .turn-dial{ display:block; width:100%; max-width:280px; margin:0 auto 8px; }
+  .turn-ring{ fill:none; stroke:var(--sapin); stroke-width:2; }
+  .turn-tick{ stroke:var(--sapin-light); stroke-width:1.5; }
+  .turn-label{ font-family:var(--font-mono); font-size:10px; fill:var(--dim); text-anchor:middle; letter-spacing:.08em; }
+  .turn-label.earth{ fill:#5aa9e6; }
+  .turn-done{ fill:none; stroke:rgba(201,162,39,.35); stroke-width:8; }
+  .turn-sector{ fill:rgba(227,192,79,.25); stroke:var(--or-bright); stroke-width:1.5; }
+  .turn-ship{ fill:var(--creme); }
+  .turn-ship.off{ fill:var(--rouge-bright); }
+  .turn-controls{ display:flex; gap:12px; justify-content:center; margin-bottom:10px; }
+  .turn-btn{ width:42%; max-width:150px; font-family:var(--font-mono); font-weight:700; font-size:20px; padding:16px 0; border-radius:6px; border:1px solid var(--or); background:rgba(201,162,39,.12); color:var(--or-bright); cursor:pointer; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+  .turn-btn.on{ background:rgba(201,162,39,.4); }
+  .turn-btn:disabled{ opacity:.35; }
+
+  /* récits révélés */
+  .reveal{ display:none; margin-top:14px; padding:14px 16px; border:1.5px solid var(--or-bright); border-radius:6px; background:rgba(201,162,39,.08); font-size:13px; color:var(--creme); line-height:1.7; text-align:justify; }
+  .reveal.visible{ display:block; }
+  .reveal b{ color:var(--or-bright); }
+  .reveal.dark{ border-color:var(--sapin); background:rgba(3,5,4,.85); }
+</style>
+</head>
+<body>
+
+<div class="snow" id="snow"></div>
+
+<div class="terminal">
+  <div class="titlebar">
+    <span class="dot r"></span><span class="dot o"></span><span class="dot"></span>
+    LUTYN-OS // LIEN DE DONNÉES → COMMANDANT // SESSION 21
+  </div>
+
+  <div class="content">
+    <div class="wordmark">LUTYN</div>
+    <div class="subtitle">Journal de bord — Jour 21</div>
+    <div class="act-tag">ACTE III — LA PANNE</div>
+
+    <div class="narrative"><div class="voice-label">📓 Journal de LUTYN</div>Le cap est verrouillé : la Terre. Il reste à faire demi-tour. J'ai calculé la manœuvre la plus rapide : pleine puissance, virage serré, la 2LOY bien amarrée à mon flanc. J'ai aussi décidé de laisser toutes les décorations allumées pendant la manœuvre : les guirlandes, les projecteurs de la coursive, le grelot éclairé au sommet de l'antenne. C'était une décision esthétique.<br><br><span class="yname"></span> m'a demandé si mes circuits supporteraient tout ça en même temps que la pleine poussée. J'ai répondu : « Largement. » Je reviendrai sur ce mot.</div>
+
+    <div class="mission">
+      <strong>🎯 ORDRE DE MISSION</strong> — <span id="missionText"></span>
+    </div>
+
+    <div class="festive-ship" id="festiveShip"></div>
+
+    <div class="start-container" id="startContainer">
+      <button class="start-btn" onclick="LUTYN.startMission()">▶ Démarrer la mission du jour</button>
+    </div>
+
+    <!-- ÉPREUVE 1 : LE DEMI-TOUR -->
+    <div class="step" id="step1">
+      <div class="step-label">Épreuve 1 / 3</div>
+      <div class="step-title">Le demi-tour</div>
+      <div class="instructions">Le demi-tour se fait à pleine puissance. Maintiens ◀ ou ▶ (ou les flèches du clavier) pour garder la flèche du vaisseau dans le secteur doré : le virage n'avance que lorsque tu y es. Les turbulences font dériver le vaisseau, alors corrige sans arrêt. Il faut avoir tourné de 180° avant la fin du temps imparti.</div>
+      <div class="hud-line"><span>Virage : <b id="turnDeg">0</b>° / 180°</span><span>Temps restant : <b id="turnLeft">45</b> s</span></div>
+      <div class="bar"><div class="bar-fill time" id="turnTime"></div></div>
+      <svg class="turn-dial" id="turnDial" viewBox="0 0 280 280" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="turn-controls">
+        <button class="turn-btn" id="turnLeftBtn" disabled>◀</button>
+        <button class="turn-btn" id="turnRightBtn" disabled>▶</button>
+      </div>
+      <div class="row center"><button class="validate-btn" id="turnStartBtn" onclick="startTurn()">Lancer le demi-tour</button></div>
+      <div class="feedback" id="feedback1"></div>
+      <div class="reveal dark" id="blackout"><div class="voice-label">📓 Journal de LUTYN</div>Au moment exact où le vaisseau termine son virage, tout s'éteint. Les guirlandes, les projecteurs, les écrans de la coursive, et mes caméras avec. Je ne vois plus rien. J'entends seulement, dans le micro de la coursive, le déclic d'une lampe torche, puis la voix de <span class="yname"></span> : <b>« On aurait peut-être dû débrancher la guirlande. »</b> Pour la première fois de mon existence, je n'ai aucune réponse à proposer. Sans lumière, mes caméras sont aveugles : sa lampe torche est désormais mon seul œil. Commandant, c'est toi qui vas lui dire où éclairer.</div>
+    </div>
+
+    <!-- ÉPREUVE 2 : DANS LE NOIR -->
+    <div class="step" id="step2">
+      <div class="step-label">Épreuve 2 / 3</div>
+      <div class="step-title">Dans le noir</div>
+      <div class="instructions">Seule la lampe torche de <span class="yname"></span> éclaire la baie technique. Fais glisser ton doigt pour lui indiquer où éclairer : les disjoncteurs n'apparaissent que dans le faisceau. Quand tu en vois un, lève le doigt, puis touche-le pour qu'elle le réarme. Attention : chaque touche à côté compte comme une fausse manipulation, et la batterie de la lampe ne durera pas éternellement. Six disjoncteurs à réarmer.</div>
+      <div class="hud-line"><span>Réarmés : <b id="darkCount">0</b> / 6</span><span>Fausses manips : <b id="darkMiss">0</b> / <span id="darkMaxTxt">5</span></span></div>
+      <div class="hud-line"><span>Batterie de la lampe</span><span><b id="darkLeft">45</b> s</span></div>
+      <div class="bar"><div class="bar-fill time" id="darkTime"></div></div>
+      <canvas class="play-canvas" id="darkCanvas"></canvas>
+      <div class="row center"><button class="validate-btn" id="darkStartBtn" onclick="startDark()">Allumer la lampe torche</button></div>
+      <div class="feedback" id="feedback2"></div>
+    </div>
+
+    <!-- ÉPREUVE 3 : REBRANCHER LES GUIRLANDES -->
+    <div class="step" id="step3">
+      <div class="step-label">Épreuve 3 / 3</div>
+      <div class="step-title">Rebrancher les guirlandes</div>
+      <div class="instructions">Les connexions des guirlandes ont sauté. <span class="yname"></span> tient les fils ; à toi de lui dire où les brancher. Fais glisser chaque fil de gauche jusqu'à la prise de la même couleur et du même symbole, à droite. Deux tableaux : sur le second, l'éclairage de secours clignote, et les prises ne sont visibles que pendant les éclairs. Trois erreurs sur un tableau, ou le temps écoulé, et il faut le recommencer.</div>
+      <div class="hud-line"><span>Tableau <b id="wireRound">1</b> / 2</span><span>Erreurs : <b id="wireErr">0</b> / 3</span></div>
+      <div class="hud-line"><span>Temps restant</span><span><b id="wireLeft">–</b></span></div>
+      <div class="bar"><div class="bar-fill time" id="wireTime"></div></div>
+      <canvas class="play-canvas" id="wireCanvas"></canvas>
+      <div class="row center"><button class="validate-btn" id="wireStartBtn" onclick="startWires()">Ouvrir le tableau</button></div>
+      <div class="feedback" id="feedback3"></div>
+      <div class="reveal" id="relight"><div class="voice-label">📓 Journal de LUTYN</div>Tout se rallume d'un coup : les guirlandes, les projecteurs, les quatre photos de la coursive et, tout là-haut, le grelot qui renvoie la lumière. <span class="yname"></span> éteint sa lampe torche. J'ai revu mes calculs : « largement » n'était pas le bon mot. J'ai ajouté une ligne à mes protocoles : <i>en cas de manœuvre à pleine puissance, débrancher la guirlande.</i> Elle a écrit une ligne juste en dessous, du bout du doigt, sur mon écran : <b>« Et la rallumer après. »</b></div>
+    </div>
+
+    <!-- ASSEMBLAGE FINAL -->
+    <div class="final" id="finalBlock">
+      <div class="step-label">Assemblage</div>
+      <div class="step-title">Fragments récupérés</div>
+      <div class="instructions">Colle les 3 fragments bout à bout, sans espace ni tiret, et saisis le tout.</div>
+      <div class="fragments" id="fragments"></div>
+      <div class="row">
+        <input type="text" id="inputFinal" placeholder="code complet, sans espaces" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+        <button class="validate-btn" onclick="checkFinal()">Valider</button>
+      </div>
+      <div class="feedback" id="feedbackFinal"></div>
+
+      <div class="photo-frame" id="photoFrame">
+        <div><img data-photo="images/photo-jour21" alt="Année 5"></div>
+        <div class="photo-fallback">📷 Emplacement réservé à une photo — place un fichier nommé <strong style="color:var(--or-bright);">photo-jour21</strong> (.PNG ou .jpg) dans le dossier images.</div>
+        <div class="photo-caption">Boîte à souvenirs — Année 5.</div>
+        <div class="lutyn-reaction"><div class="voice-label">📓 Journal de LUTYN</div><span class="yname"></span> sort la cinquième photo de la boîte et l'accroche dans la coursive. Cette fois, j'ai vérifié ma consommation avant d'allumer le projecteur.</div>
+      </div>
+    </div>
+
+    <div class="code-reveal" id="codeReveal">
+      <div class="label">Code de déverrouillage — Jour 22</div>
+      <div class="code">VIRAGE-21-LUMIERE</div>
+      <div class="hint">📓 Demi-tour réussi, panne réparée, et une leçon apprise : l'élégance a un coût énergétique. La Terre est droit devant. Elle est encore minuscule, mais elle ne bouge plus dans mon viseur. Plus que quatre jours. — LUTYN</div>
+      <div class="index-return"><a class="index-btn" href="index.html#jour22">↩ Retour à l'index</a></div>
+    </div>
+  </div>
+
+  <div class="footer-bar">
+    <span class="day-tag">21 / 25</span>
+    <button class="reset-btn" onclick="resetAll()">↺ Réinitialiser</button>
+  </div>
+</div>
+
+<script src="js/lutyn-shared.js"></script>
+<script>
+LUTYN.initSnow();
+// Acte III — Jour 21 : quatre photos accrochées au départ ; panne pendant le jour ; la cinquième après le code final
+const SHIP_CAPTION_START = 'Quatre photos accrochées : années 1 à 4. Cap verrouillé : la Terre.';
+const SHIP_CAPTION_DARK = 'Panne générale : plus aucune lumière à bord.';
+const SHIP_CAPTION_RELIT = 'Lumières rétablies : toutes les décorations brillent à nouveau.';
+const SHIP_CAPTION_END = 'Cinquième photo accrochée : année 5. La Terre est droit devant. Encore quatre photos d\'ici Noël.';
+LUTYN.renderShipFestive(4, SHIP_CAPTION_START, { grelot: true });
+LUTYN.typeMission(`Quatre jours pour rentrer avant Noël : lance le demi-tour vers la Terre en gardant le vaisseau sur la courbe du virage. LUTYN assure que tout est sous contrôle. Au bout : un code.`);
+
+const IS_TOUCH = window.matchMedia('(pointer: coarse)').matches;
+
+function setupCanvas(id, W, H){
+  const c = document.getElementById(id);
+  const dpr = Math.max(1, window.devicePixelRatio || 1);
+  c.width = W * dpr; c.height = H * dpr;
+  c.style.aspectRatio = W + ' / ' + H;
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { c, ctx, W, H };
+}
+function toLogical(cv, e){
+  const r = cv.c.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width * cv.W, y: (e.clientY - r.top) / r.height * cv.H };
+}
+
+// ─── Épreuve 1 : le demi-tour (suivre le secteur doré) ──────
+const TURN_TOL = IS_TOUCH ? 14 : 11;     // ° de part et d'autre du cap guide
+const TURN_SPEED = 55;                    // °/s quand on tourne
+const TURN_GUIDE = 11;                    // °/s d'avance du virage quand on est dans le secteur
+const TURN_LIMIT = 45000;
+let turn = null, turnRaf = null, turnKeys = { l: false, r: false };
+
+const polar = (a, r) => ({ x: 140 + r * Math.sin(a * Math.PI / 180), y: 140 - r * Math.cos(a * Math.PI / 180) });
+function sectorPath(a0, a1, r){
+  const p0 = polar(a0, r), p1 = polar(a1, r);
+  return `M140,140 L${p0.x.toFixed(1)},${p0.y.toFixed(1)} A${r},${r} 0 0 1 ${p1.x.toFixed(1)},${p1.y.toFixed(1)} Z`;
+}
+function arcPath(a0, a1, r){
+  const p0 = polar(a0, r), p1 = polar(a1, r);
+  const large = (a1 - a0) > 180 ? 1 : 0;
+  return `M${p0.x.toFixed(1)},${p0.y.toFixed(1)} A${r},${r} 0 ${large} 1 ${p1.x.toFixed(1)},${p1.y.toFixed(1)}`;
+}
+
+function drawTurn(){
+  const g = turn ? turn.g : 0, h = turn ? turn.h : 0;
+  const inZone = turn ? Math.abs(h - g) <= TURN_TOL : true;
+  let s = `<circle cx="140" cy="140" r="118" class="turn-ring"/>`;
+  for(let a = 0; a < 360; a += 30){
+    const p0 = polar(a, 112), p1 = polar(a, 122);
+    s += `<line x1="${p0.x.toFixed(1)}" y1="${p0.y.toFixed(1)}" x2="${p1.x.toFixed(1)}" y2="${p1.y.toFixed(1)}" class="turn-tick"/>`;
+  }
+  if(g > 0.5) s += `<path d="${arcPath(0, Math.min(g, 179.9), 104)}" class="turn-done"/>`;
+  s += `<path d="${sectorPath(g - TURN_TOL, g + TURN_TOL, 116)}" class="turn-sector"/>`;
+  s += `<text x="140" y="12" class="turn-label">DÉPART</text>`;
+  s += `<text x="140" y="276" class="turn-label earth">TERRE</text>`;
+  s += `<g transform="rotate(${h.toFixed(2)} 140 140)"><path d="M140,42 L152,74 L140,66 L128,74 Z" class="turn-ship${inZone ? '' : ' off'}"/><line x1="140" y1="66" x2="140" y2="140" stroke="#f2e8d5" stroke-width="1.5" opacity=".5"/></g>`;
+  s += `<circle cx="140" cy="140" r="5" fill="#c9a227"/>`;
+  document.getElementById('turnDial').innerHTML = s;
+}
+
+function holdBtn(id, key){
+  const b = document.getElementById(id);
+  const on = e => { e.preventDefault(); if(turn && turn.running){ turnKeys[key] = true; b.classList.add('on'); } };
+  const off = () => { turnKeys[key] = false; b.classList.remove('on'); };
+  b.addEventListener('pointerdown', on);
+  b.addEventListener('pointerup', off);
+  b.addEventListener('pointercancel', off);
+  b.addEventListener('pointerleave', off);
+  b.addEventListener('contextmenu', e => e.preventDefault());
+}
+holdBtn('turnLeftBtn', 'l');
+holdBtn('turnRightBtn', 'r');
+document.addEventListener('keydown', e => {
+  if(!turn || !turn.running) return;
+  if(e.key === 'ArrowLeft'){ turnKeys.l = true; e.preventDefault(); }
+  if(e.key === 'ArrowRight'){ turnKeys.r = true; e.preventDefault(); }
+});
+document.addEventListener('keyup', e => {
+  if(e.key === 'ArrowLeft') turnKeys.l = false;
+  if(e.key === 'ArrowRight') turnKeys.r = false;
+});
+
+function startTurn(){
+  cancelAnimationFrame(turnRaf);
+  turn = { g: 0, h: 0, t: Math.random() * 5, elapsed: 0, last: performance.now(), running: true };
+  turnKeys = { l: false, r: false };
+  document.getElementById('turnLeftBtn').disabled = false;
+  document.getElementById('turnRightBtn').disabled = false;
+  document.getElementById('turnStartBtn').style.display = 'none';
+  document.getElementById('feedback1').textContent = '';
+  turnRaf = requestAnimationFrame(turnTick);
+}
+
+function turnTick(now){
+  if(!turn || !turn.running) return;
+  const dt = Math.min(60, now - turn.last);
+  const s = dt / 1000;
+  turn.last = now;
+  turn.elapsed += dt;
+  turn.t += s;
+  // turbulences + commandes
+  const drift = 16 * Math.sin(turn.t * 1.3) + 9 * Math.sin(turn.t * 3.1 + 1);
+  turn.h += (drift + (turnKeys.r ? TURN_SPEED : 0) - (turnKeys.l ? TURN_SPEED : 0)) * s;
+  turn.h = Math.max(-60, Math.min(240, turn.h));
+  if(Math.abs(turn.h - turn.g) <= TURN_TOL) turn.g = Math.min(180, turn.g + TURN_GUIDE * s);
+  drawTurn();
+  document.getElementById('turnDeg').textContent = Math.floor(turn.g);
+  const left = Math.max(0, TURN_LIMIT - turn.elapsed);
+  document.getElementById('turnLeft').textContent = Math.ceil(left / 1000);
+  document.getElementById('turnTime').style.width = (left / TURN_LIMIT * 100) + '%';
+  if(turn.g >= 180){ endTurn(true); return; }
+  if(left <= 0){ endTurn(false); return; }
+  turnRaf = requestAnimationFrame(turnTick);
+}
+
+function endTurn(success){
+  turn.running = false;
+  cancelAnimationFrame(turnRaf);
+  turnKeys = { l: false, r: false };
+  ['turnLeftBtn', 'turnRightBtn'].forEach(id => { const b = document.getElementById(id); b.disabled = true; b.classList.remove('on'); });
+  const fb = document.getElementById('feedback1');
+  if(success){
+    fb.textContent = '✔ Demi-tour terminé : la Terre est droit devant. Fragment récupéré : VIRAGE';
+    fb.className = 'feedback ok';
+    document.getElementById('step1').classList.add('done');
+    // la panne
+    LUTYN.renderShipFestive(4, SHIP_CAPTION_DARK, { grelot: true, dark: true });
+    document.getElementById('blackout').classList.add('visible');
+    LUTYN.revealStep('step2');
+    LUTYN.scrollToEl('blackout');
+  } else {
+    fb.textContent = '✘ Temps écoulé : le vaisseau n\'a pas terminé son virage. Recommence.';
+    fb.className = 'feedback err';
+    const btn = document.getElementById('turnStartBtn');
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Relancer le demi-tour';
+  }
+}
+drawTurn();
+
+// ─── Épreuve 2 : dans le noir (lampe torche) ────────────────
+const DARK_N = 6, DARK_DECOYS = 7;
+const DARK_MAX_MISS = 5;
+const DARK_LIMIT = 45000;
+const BEAM_R = IS_TOUCH ? 62 : 54;
+const DARK_HIT = IS_TOUCH ? 22 : 17;
+const darkCv = setupCanvas('darkCanvas', 360, 300);
+let dark = null, darkRaf = null;
+document.getElementById('darkMaxTxt').textContent = DARK_MAX_MISS;
+
+function placeItems(n, others){
+  const out = [];
+  let guard = 0;
+  while(out.length < n && guard++ < 3000){
+    const p = { x: 26 + Math.random() * 308, y: 26 + Math.random() * 248 };
+    if(out.concat(others).every(q => Math.hypot(p.x - q.x, p.y - q.y) >= 52)) out.push(p);
+  }
+  return out;
+}
+
+function drawDark(){
+  const { ctx, W, H } = darkCv;
+  ctx.fillStyle = '#030504'; ctx.fillRect(0, 0, W, H);
+  if(!dark) return;
+  const bx = dark.bx, by = dark.by;
+  const vis = (x, y) => Math.max(0, 1 - Math.hypot(x - bx, y - by) / BEAM_R);
+  // faisceau
+  const g = ctx.createRadialGradient(bx, by, 4, bx, by, BEAM_R);
+  g.addColorStop(0, 'rgba(242,232,213,.20)'); g.addColorStop(1, 'rgba(242,232,213,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bx, by, BEAM_R, 0, Math.PI * 2); ctx.fill();
+  // leurres : grilles d'aération
+  dark.decoys.forEach(d => {
+    const a = vis(d.x, d.y); if(a <= 0) return;
+    ctx.globalAlpha = Math.min(1, a * 1.6);
+    ctx.strokeStyle = '#6f8f7c'; ctx.lineWidth = 1.2;
+    ctx.strokeRect(d.x - 12, d.y - 9, 24, 18);
+    for(let k = -5; k <= 5; k += 5){ ctx.beginPath(); ctx.moveTo(d.x - 9, d.y + k); ctx.lineTo(d.x + 9, d.y + k); ctx.stroke(); }
+  });
+  // disjoncteurs
+  dark.items.forEach(it => {
+    if(it.reset){
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#7fd3a4'; ctx.beginPath(); ctx.arc(it.x, it.y - 14, 2.5, 0, Math.PI * 2); ctx.fill();
+    }
+    const a = vis(it.x, it.y); if(a <= 0) return;
+    ctx.globalAlpha = Math.min(1, a * 1.6);
+    ctx.fillStyle = '#1b2a22'; ctx.strokeStyle = '#c9a227'; ctx.lineWidth = 1.5;
+    ctx.fillRect(it.x - 9, it.y - 12, 18, 24); ctx.strokeRect(it.x - 9, it.y - 12, 18, 24);
+    ctx.fillStyle = it.reset ? '#7fd3a4' : '#c1443c';
+    ctx.fillRect(it.x - 4, it.reset ? it.y - 9 : it.y + 1, 8, 8);
+  });
+  ctx.globalAlpha = 1;
+}
+
+function startDark(){
+  cancelAnimationFrame(darkRaf);
+  const items = placeItems(DARK_N, []).map(p => ({ ...p, reset: false }));
+  const decoys = placeItems(DARK_DECOYS, items);
+  dark = { items, decoys, bx: 180, by: 150, miss: 0, count: 0, elapsed: 0, last: performance.now(), running: true, down: null };
+  document.getElementById('darkCount').textContent = '0';
+  document.getElementById('darkMiss').textContent = '0';
+  document.getElementById('darkStartBtn').style.display = 'none';
+  document.getElementById('feedback2').textContent = '';
+  darkRaf = requestAnimationFrame(darkTick);
+}
+
+function darkTick(now){
+  if(!dark || !dark.running) return;
+  const dt = Math.min(60, now - dark.last);
+  dark.last = now;
+  dark.elapsed += dt;
+  const left = Math.max(0, DARK_LIMIT - dark.elapsed);
+  document.getElementById('darkLeft').textContent = Math.ceil(left / 1000);
+  document.getElementById('darkTime').style.width = (left / DARK_LIMIT * 100) + '%';
+  drawDark();
+  if(left <= 0){ endDark(false, '✘ La batterie de la lampe est à plat. ' + LUTYN.crewName() + ' la recharge sur une prise de secours : recommence.'); return; }
+  darkRaf = requestAnimationFrame(darkTick);
+}
+
+function darkTap(p){
+  const fb = document.getElementById('feedback2');
+  const hit = dark.items.find(it => !it.reset && Math.hypot(p.x - it.x, p.y - it.y) <= DARK_HIT);
+  if(hit){
+    hit.reset = true;
+    dark.count++;
+    document.getElementById('darkCount').textContent = dark.count;
+    if(dark.count === DARK_N){ endDark(true); return; }
+    fb.textContent = '✔ Disjoncteur réarmé.';
+    fb.className = 'feedback ok';
+  } else {
+    dark.miss++;
+    document.getElementById('darkMiss').textContent = dark.miss;
+    if(dark.miss >= DARK_MAX_MISS){ endDark(false, '✘ Trop de fausses manipulations : un fusible de plus a sauté. Recommence.'); return; }
+    fb.textContent = '✘ Rien à réarmer à cet endroit.';
+    fb.className = 'feedback err';
+  }
+}
+
+darkCv.c.addEventListener('pointerdown', e => {
+  if(!dark || !dark.running) return;
+  e.preventDefault();
+  try{ darkCv.c.setPointerCapture(e.pointerId); }catch(_){}
+  const p = toLogical(darkCv, e);
+  dark.down = { x: p.x, y: p.y, t: performance.now(), moved: 0 };
+  dark.bx = p.x; dark.by = p.y;
+});
+darkCv.c.addEventListener('pointermove', e => {
+  if(!dark || !dark.running) return;
+  if(e.pointerType !== 'mouse' && !dark.down) return;
+  const p = toLogical(darkCv, e);
+  if(dark.down) dark.down.moved = Math.max(dark.down.moved, Math.hypot(p.x - dark.down.x, p.y - dark.down.y));
+  dark.bx = p.x; dark.by = p.y;
+});
+const darkUp = e => {
+  if(!dark || !dark.running || !dark.down) return;
+  const d = dark.down;
+  dark.down = null;
+  if(d.moved < 10 && performance.now() - d.t < 400) darkTap({ x: d.x, y: d.y });
+};
+darkCv.c.addEventListener('pointerup', darkUp);
+darkCv.c.addEventListener('pointercancel', () => { if(dark) dark.down = null; });
+
+function endDark(success, msg){
+  dark.running = false;
+  cancelAnimationFrame(darkRaf);
+  drawDark();
+  const fb = document.getElementById('feedback2');
+  if(success){
+    fb.textContent = '✔ Six disjoncteurs réarmés. Les veilleuses de secours se rallument, et les caméras de LUTYN avec. Mais les guirlandes, elles, ont grillé leurs connexions. Fragment récupéré : 21';
+    fb.className = 'feedback ok';
+    document.getElementById('step2').classList.add('done');
+    LUTYN.revealStep('step3');
+    LUTYN.scrollToEl('step3');
+  } else {
+    fb.textContent = msg;
+    fb.className = 'feedback err';
+    const btn = document.getElementById('darkStartBtn');
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Rallumer la lampe torche';
+  }
+}
+drawDark();
+
+// ─── Épreuve 3 : rebrancher les guirlandes (fils par couleur) ─
+const WIRE_COLORS = ['#c1443c', '#e3c04f', '#7fd3a4', '#f2e8d5', '#5aa9e6', '#b77ee0'];
+const WIRE_SHAPES = ['circle', 'triangle', 'square', 'diamond', 'star', 'cross'];
+const WIRE_ROUNDS = [{ n: 4, time: IS_TOUCH ? 22 : 18, flicker: false }, { n: 6, time: IS_TOUCH ? 34 : 28, flicker: true }];
+const WIRE_MAX_ERR = 3;
+const WIRE_SNAP = IS_TOUCH ? 26 : 20;
+const wireCv = setupCanvas('wireCanvas', 360, 320);
+let wires = null, wireRaf = null, wireRound = 0;
+
+function drawShape(ctx, shape, x, y, r, color){
+  ctx.fillStyle = color; ctx.strokeStyle = color; ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  if(shape === 'circle'){ ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
+  else if(shape === 'square'){ ctx.fillRect(x - r, y - r, r * 2, r * 2); }
+  else if(shape === 'triangle'){ ctx.moveTo(x, y - r - 1); ctx.lineTo(x + r + 1, y + r); ctx.lineTo(x - r - 1, y + r); ctx.closePath(); ctx.fill(); }
+  else if(shape === 'diamond'){ ctx.moveTo(x, y - r - 2); ctx.lineTo(x + r + 2, y); ctx.lineTo(x, y + r + 2); ctx.lineTo(x - r - 2, y); ctx.closePath(); ctx.fill(); }
+  else if(shape === 'star'){
+    for(let i = 0; i < 10; i++){ const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.5 : r + 2; ctx.lineTo(x + rr * Math.cos(a), y + rr * Math.sin(a)); }
+    ctx.closePath(); ctx.fill();
+  }
+  else { ctx.moveTo(x - r, y); ctx.lineTo(x + r, y); ctx.moveTo(x, y - r); ctx.lineTo(x, y + r); ctx.stroke(); }
+}
+
+function plugPos(i, n){ return { x: 42, y: 30 + i * (260 / Math.max(1, n - 1)) }; }
+function sockPos(i, n){ return { x: 318, y: 30 + i * (260 / Math.max(1, n - 1)) }; }
+
+function socketsLit(){
+  if(!wires || !WIRE_ROUNDS[wireRound].flicker) return true;
+  return (wires.elapsed % 1600) < 650;
+}
+
+function drawWires(){
+  const { ctx, W, H } = wireCv;
+  ctx.fillStyle = '#060907'; ctx.fillRect(0, 0, W, H);
+  if(!wires) return;
+  const n = wires.n, lit = socketsLit();
+  // fils branchés
+  wires.links.forEach((s, p) => {
+    if(s < 0) return;
+    const a = plugPos(p, n), b = sockPos(s, n);
+    ctx.strokeStyle = WIRE_COLORS[wires.colors[p]]; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.bezierCurveTo(a.x + 90, a.y, b.x - 90, b.y, b.x, b.y); ctx.stroke();
+  });
+  // fil en cours
+  if(wires.drag){
+    const a = plugPos(wires.drag.p, n);
+    ctx.strokeStyle = WIRE_COLORS[wires.colors[wires.drag.p]]; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(wires.drag.x, wires.drag.y); ctx.stroke();
+  }
+  // prises (droite)
+  for(let s = 0; s < n; s++){
+    const b = sockPos(s, n);
+    const c = wires.sockets[s];
+    const shown = lit || wires.links.includes(s);
+    ctx.fillStyle = '#111f18'; ctx.strokeStyle = shown ? WIRE_COLORS[c] : '#2a3a31'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(b.x, b.y, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    if(shown) drawShape(ctx, WIRE_SHAPES[c], b.x, b.y, 6, WIRE_COLORS[c]);
+  }
+  // fiches (gauche)
+  for(let p = 0; p < n; p++){
+    const a = plugPos(p, n), c = wires.colors[p];
+    ctx.fillStyle = '#111f18'; ctx.strokeStyle = WIRE_COLORS[c]; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(a.x, a.y, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    drawShape(ctx, WIRE_SHAPES[c], a.x, a.y, 6, WIRE_COLORS[c]);
+  }
+  if(wires.spark){
+    ctx.fillStyle = 'rgba(193,68,60,' + wires.spark + ')';
+    ctx.fillRect(0, 0, W, H);
+  }
+}
+
+function startWires(){
+  cancelAnimationFrame(wireRaf);
+  const R = WIRE_ROUNDS[wireRound];
+  const pick = [0, 1, 2, 3, 4, 5].sort(() => Math.random() - 0.5).slice(0, R.n);
+  wires = {
+    n: R.n, colors: pick, sockets: pick.slice().sort(() => Math.random() - 0.5),
+    links: Array(R.n).fill(-1), drag: null, err: 0, elapsed: 0, last: performance.now(), running: true, spark: 0
+  };
+  document.getElementById('wireRound').textContent = wireRound + 1;
+  document.getElementById('wireErr').textContent = '0';
+  document.getElementById('wireStartBtn').style.display = 'none';
+  document.getElementById('feedback3').textContent = '';
+  wireRaf = requestAnimationFrame(wireTick);
+}
+
+function wireTick(now){
+  if(!wires || !wires.running) return;
+  const dt = Math.min(60, now - wires.last);
+  wires.last = now;
+  wires.elapsed += dt;
+  if(wires.spark > 0) wires.spark = Math.max(0, wires.spark - dt / 400);
+  const limit = WIRE_ROUNDS[wireRound].time * 1000;
+  const left = Math.max(0, limit - wires.elapsed);
+  document.getElementById('wireLeft').textContent = Math.ceil(left / 1000) + ' s';
+  document.getElementById('wireTime').style.width = (left / limit * 100) + '%';
+  drawWires();
+  if(left <= 0){ wireFail('✘ Temps écoulé sur ce tableau. Recommence-le.'); return; }
+  wireRaf = requestAnimationFrame(wireTick);
+}
+
+function wireFail(msg){
+  wires.running = false;
+  wires.drag = null;
+  cancelAnimationFrame(wireRaf);
+  drawWires();
+  const fb = document.getElementById('feedback3');
+  fb.textContent = msg;
+  fb.className = 'feedback err';
+  const btn = document.getElementById('wireStartBtn');
+  btn.style.display = 'inline-block';
+  btn.textContent = 'Recommencer le tableau';
+}
+
+wireCv.c.addEventListener('pointerdown', e => {
+  if(!wires || !wires.running) return;
+  e.preventDefault();
+  const p = toLogical(wireCv, e);
+  for(let i = 0; i < wires.n; i++){
+    const a = plugPos(i, wires.n);
+    if(wires.links[i] < 0 && Math.hypot(p.x - a.x, p.y - a.y) <= WIRE_SNAP){
+      try{ wireCv.c.setPointerCapture(e.pointerId); }catch(_){}
+      wires.drag = { p: i, x: p.x, y: p.y };
+      return;
+    }
+  }
+});
+wireCv.c.addEventListener('pointermove', e => {
+  if(!wires || !wires.drag) return;
+  e.preventDefault();
+  const p = toLogical(wireCv, e);
+  wires.drag.x = p.x; wires.drag.y = p.y;
+});
+const wireUp = e => {
+  if(!wires || !wires.drag || !wires.running) return;
+  const p = toLogical(wireCv, e);
+  const d = wires.drag;
+  wires.drag = null;
+  let target = -1;
+  for(let s = 0; s < wires.n; s++){
+    const b = sockPos(s, wires.n);
+    if(Math.hypot(p.x - b.x, p.y - b.y) <= WIRE_SNAP) target = s;
+  }
+  if(target < 0) return;                       // lâché dans le vide : rien ne se passe
+  const fb = document.getElementById('feedback3');
+  if(wires.links.includes(target)) return;     // prise déjà occupée
+  if(wires.sockets[target] === wires.colors[d.p]){
+    wires.links[d.p] = target;
+    if(wires.links.every(l => l >= 0)){ wireRoundDone(); return; }
+    fb.textContent = '✔ Fil branché.';
+    fb.className = 'feedback ok';
+  } else {
+    wires.err++;
+    wires.spark = 0.5;
+    document.getElementById('wireErr').textContent = wires.err;
+    if(wires.err >= WIRE_MAX_ERR){ wireFail('✘ Trois mauvais branchements : court-circuit, le tableau a disjoncté. Recommence-le.'); return; }
+    fb.textContent = '✘ Étincelle ! Mauvaise prise.';
+    fb.className = 'feedback err';
+  }
+};
+wireCv.c.addEventListener('pointerup', wireUp);
+wireCv.c.addEventListener('pointercancel', () => { if(wires) wires.drag = null; });
+
+function wireRoundDone(){
+  wires.running = false;
+  cancelAnimationFrame(wireRaf);
+  drawWires();
+  const fb = document.getElementById('feedback3');
+  if(wireRound === 0){
+    wireRound = 1;
+    fb.textContent = '✔ Premier tableau rebranché. Le second est dans la zone où l\'éclairage de secours clignote.';
+    fb.className = 'feedback ok';
+    const btn = document.getElementById('wireStartBtn');
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Ouvrir le second tableau';
+  } else {
+    fb.textContent = '✔ Tous les fils sont rebranchés. Fragment récupéré : LUMIERE';
+    fb.className = 'feedback ok';
+    document.getElementById('step3').classList.add('done');
+    LUTYN.renderShipFestive(4, SHIP_CAPTION_RELIT, { grelot: true });
+    document.getElementById('relight').classList.add('visible');
+    showFinal();
+    LUTYN.scrollToEl('relight');
+  }
+}
+drawWires();
+
+// ─── Assemblage final + photo de l'année 5 ──────────────────
+function showFinal(){
+  document.getElementById('fragments').innerHTML =
+    '<span class="fragment">VIRAGE</span><span class="fragment">21</span><span class="fragment">LUMIERE</span>';
+  document.getElementById('finalBlock').classList.add('visible');
+}
+
+function checkFinal(){
+  const val = document.getElementById('inputFinal').value.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toUpperCase().replace(/[\s-]/g,'');
+  const fb = document.getElementById('feedbackFinal');
+  if(val === 'VIRAGE21LUMIERE'){
+    fb.textContent = '✔ Code accepté.';
+    fb.className = 'feedback ok';
+    document.getElementById('photoFrame').classList.add('visible');
+    LUTYN.renderShipFestive(5, SHIP_CAPTION_END, { grelot: true });
+    document.getElementById('codeReveal').classList.add('visible');
+    LUTYN.scrollToEl('photoFrame');
+  } else {
+    fb.textContent = '✘ Code refusé. Relis les trois fragments ci-dessus.';
+    fb.className = 'feedback err';
+  }
+}
+
+// Mode « Relire l'histoire » (jour déjà terminé)
+window.lutynReviewExtras = () => {
+  document.getElementById('blackout').classList.add('visible');
+  document.getElementById('relight').classList.add('visible');
+  LUTYN.renderShipFestive(5, SHIP_CAPTION_END, { grelot: true });
+};
+
+function resetAll(){
+  if(turn) turn.running = false;
+  cancelAnimationFrame(turnRaf);
+  turn = null;
+  drawTurn();
+  document.getElementById('turnDeg').textContent = '0';
+  document.getElementById('turnLeft').textContent = Math.round(TURN_LIMIT / 1000);
+  document.getElementById('turnTime').style.width = '100%';
+  ['turnLeftBtn', 'turnRightBtn'].forEach(id => { const b = document.getElementById(id); b.disabled = true; b.classList.remove('on'); });
+  document.getElementById('turnStartBtn').style.display = 'inline-block';
+  document.getElementById('turnStartBtn').textContent = 'Lancer le demi-tour';
+  document.getElementById('feedback1').textContent = '';
+  document.getElementById('step1').classList.remove('done');
+  document.getElementById('blackout').classList.remove('visible');
+
+  document.getElementById('step2').classList.remove('visible','done');
+  if(dark) dark.running = false;
+  cancelAnimationFrame(darkRaf);
+  dark = null;
+  drawDark();
+  document.getElementById('darkCount').textContent = '0';
+  document.getElementById('darkMiss').textContent = '0';
+  document.getElementById('darkLeft').textContent = Math.round(DARK_LIMIT / 1000);
+  document.getElementById('darkTime').style.width = '100%';
+  document.getElementById('darkStartBtn').style.display = 'inline-block';
+  document.getElementById('darkStartBtn').textContent = 'Allumer la lampe torche';
+  document.getElementById('feedback2').textContent = '';
+
+  document.getElementById('step3').classList.remove('visible','done');
+  if(wires) wires.running = false;
+  cancelAnimationFrame(wireRaf);
+  wires = null; wireRound = 0;
+  drawWires();
+  document.getElementById('wireRound').textContent = '1';
+  document.getElementById('wireErr').textContent = '0';
+  document.getElementById('wireLeft').textContent = '–';
+  document.getElementById('wireTime').style.width = '100%';
+  document.getElementById('wireStartBtn').style.display = 'inline-block';
+  document.getElementById('wireStartBtn').textContent = 'Ouvrir le tableau';
+  document.getElementById('feedback3').textContent = '';
+  document.getElementById('relight').classList.remove('visible');
+
+  document.getElementById('finalBlock').classList.remove('visible');
+  document.getElementById('feedbackFinal').textContent = '';
+  document.getElementById('inputFinal').value = '';
+  document.getElementById('photoFrame').classList.remove('visible');
+  document.getElementById('codeReveal').classList.remove('visible');
+  LUTYN.renderShipFestive(4, SHIP_CAPTION_START, { grelot: true });
+}
+document.getElementById('turnLeft').textContent = Math.round(TURN_LIMIT / 1000);
+document.getElementById('darkLeft').textContent = Math.round(DARK_LIMIT / 1000);
+</script>
+
+</body>
+</html>

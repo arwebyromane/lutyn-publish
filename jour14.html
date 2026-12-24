@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LUTYN — Jour 14</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/lutyn-shared.css">
+<style>
+  /* ─ styles propres au Jour 14 (Acte II) ─ */
+  .hud-line{ display:flex; justify-content:space-between; font-size:12px; color:var(--dim); margin-bottom:6px; gap:8px; }
+  .hud-line b{ color:var(--or-bright); }
+  .bar{ height:8px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:4px; overflow:hidden; margin-bottom:10px; }
+  .bar-fill{ height:100%; width:0%; background:var(--or); }
+  .bar-fill.time{ width:100%; background:var(--sapin-light); }
+
+  /* double équilibre */
+  .track-label{ font-size:10.5px; letter-spacing:.12em; color:var(--dim); margin:6px 0 4px; }
+  .track{
+    position:relative; height:46px; background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:6px; overflow:hidden; margin-bottom:6px;
+    touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; cursor:pointer;
+  }
+  .track-zone{ position:absolute; top:0; bottom:0; background:rgba(201,162,39,.25); border-left:1px solid var(--or); border-right:1px solid var(--or); }
+  .track-cursor{ position:absolute; top:6px; bottom:6px; width:14px; margin-left:-7px; border-radius:4px; background:var(--sapin-light); pointer-events:none; }
+  .track-cursor.in{ background:var(--or-bright); box-shadow:0 0 10px rgba(227,192,79,.6); }
+
+  /* réflexes en cascade */
+  .lights{ display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; margin-bottom:10px; }
+  .light{
+    aspect-ratio:1.6; border-radius:8px; border:1.5px solid var(--sapin); background:var(--bg-panel-2);
+    display:flex; align-items:center; justify-content:center; font-size:11px; letter-spacing:.1em; color:var(--dim); cursor:pointer;
+    touch-action:manipulation; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+  }
+  .light.on{ background:rgba(193,68,60,.55); border-color:var(--rouge-bright); color:var(--creme); box-shadow:0 0 14px rgba(193,68,60,.6); }
+  .light.ok{ background:rgba(47,107,80,.45); border-color:var(--sapin-light); }
+
+  /* esquive d'éclairs */
+  .storm{ position:relative; height:260px; display:grid; grid-template-columns:repeat(3, 1fr); background:var(--bg-panel-2); border:1px solid var(--sapin); border-radius:6px; overflow:hidden; margin-bottom:10px; touch-action:manipulation; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+  .lane{ position:relative; border-right:1px dashed rgba(47,107,80,.35); cursor:pointer; }
+  .lane:last-child{ border-right:none; }
+  .lane.warn{ background:repeating-linear-gradient(45deg, rgba(227,192,79,.10) 0 10px, transparent 10px 20px); }
+  .lane.strike{ background:linear-gradient(180deg, rgba(242,232,213,.85), rgba(227,192,79,.35)); }
+  .lane .ship{ position:absolute; bottom:16px; left:50%; width:0; height:0; margin-left:-12px; border-left:12px solid transparent; border-right:12px solid transparent; border-bottom:24px solid var(--or-bright); filter:drop-shadow(0 0 6px rgba(227,192,79,.8)); }
+  .shields{ letter-spacing:.2em; color:var(--or-bright); }
+  .shields .lost{ color:var(--rouge); opacity:.5; }
+
+  /* fragment inversé */
+  .reverse-note{ display:none; margin-top:12px; padding:12px 14px; border:1px solid var(--or); border-radius:4px; background:rgba(201,162,39,.06); font-size:12.5px; line-height:1.7; color:var(--creme); text-align:justify; }
+  .reverse-note.visible{ display:block; }
+  .reverse-note .flip{ font-family:var(--font-display); color:var(--or-bright); letter-spacing:.15em; }
+</style>
+</head>
+<body>
+
+<div class="snow" id="snow"></div>
+
+<div class="terminal">
+  <div class="titlebar">
+    <span class="dot r"></span><span class="dot o"></span><span class="dot"></span>
+    LUTYN-OS // LIEN DE DONNÉES → COMMANDANT // SESSION 14
+  </div>
+
+  <div class="content">
+    <div class="wordmark">LUTYN</div>
+    <div class="subtitle">Journal de bord — Jour 14</div>
+    <div class="act-tag">ACTE II — LE VOYAGE</div>
+
+    <div class="narrative"><div class="voice-label">📓 Journal de LUTYN</div>À peine sortie d'Hélix, j'entre dans une tempête ionique. Mes instruments s'affolent, les alarmes se déclenchent par grappes, et des décharges zèbrent l'espace devant ma coque. Le signal de la 2LOY faiblit, se coupe, revient. J'ai horreur du désordre, et je constate que cette tempête n'a aucun respect pour mes procédures. Le carton de décorations, lui, a glissé au fond de la soute. Il a l'air d'aller bien.</div>
+
+    <div class="mission">
+      <strong>🎯 ORDRE DE MISSION</strong> — <span id="missionText"></span>
+    </div>
+
+    <div class="trip-map" id="tripMap"></div>
+
+    <div class="start-container" id="startContainer">
+      <button class="start-btn" onclick="LUTYN.startMission()">▶ Démarrer la mission du jour</button>
+    </div>
+
+    <!-- ÉPREUVE 1 : DOUBLE ÉQUILIBRE -->
+    <div class="step" id="step1">
+      <div class="step-label">Épreuve 1 / 3</div>
+      <div class="step-title">Stabilisateurs</div>
+      <div class="instructions">Les rafales poussent les deux stabilisateurs dans tous les sens. Touche ou fais glisser le doigt sur chaque barre pour replacer son curseur dans la zone dorée. Le temps ne compte que lorsque les DEUX curseurs sont dans leur zone en même temps : il faut en cumuler <span class="bal-goal">5</span> secondes avant la fin du temps imparti.</div>
+      <div class="hud-line"><span>Stabilité : <b id="balSec">0,0</b> / <span class="bal-goal">5</span> s</span><span>Temps restant : <b id="balLeft">30</b> s</span></div>
+      <div class="bar"><div class="bar-fill" id="balFill"></div></div>
+      <div class="bar"><div class="bar-fill time" id="balTime"></div></div>
+      <div class="track-label">STABILISATEUR BÂBORD</div>
+      <div class="track" id="track0"><div class="track-zone" id="zone0"></div><div class="track-cursor" id="cur0"></div></div>
+      <div class="track-label">STABILISATEUR TRIBORD</div>
+      <div class="track" id="track1"><div class="track-zone" id="zone1"></div><div class="track-cursor" id="cur1"></div></div>
+      <div class="row center"><button class="validate-btn" id="balStartBtn" onclick="startBal()">Activer les stabilisateurs</button></div>
+      <div class="feedback" id="feedback1"></div>
+    </div>
+
+    <!-- ÉPREUVE 2 : RÉFLEXES EN CASCADE -->
+    <div class="step" id="step2">
+      <div class="step-label">Épreuve 2 / 3</div>
+      <div class="step-title">Alarmes en cascade</div>
+      <div class="instructions">Les alarmes s'allument en rouge, parfois plusieurs à la fois. Touche chaque voyant allumé pour l'acquitter avant qu'il ne s'emballe. Vingt alarmes au total : tu as droit à <span class="cas-max">2</span> ratés (voyant pas acquitté à temps, ou voyant éteint touché par erreur).</div>
+      <div class="hud-line"><span>Alarmes acquittées : <b id="casOk">0</b> / 20</span><span>Ratés : <b id="casMiss">0</b> / <span class="cas-max">2</span></span></div>
+      <div class="lights" id="lights"></div>
+      <div class="row center"><button class="validate-btn" id="casStartBtn" onclick="startCascade()">Surveiller le tableau</button></div>
+      <div class="feedback" id="feedback2"></div>
+    </div>
+
+    <!-- ÉPREUVE 3 : ESQUIVE D'ÉCLAIRS -->
+    <div class="step" id="step3">
+      <div class="step-label">Épreuve 3 / 3</div>
+      <div class="step-title">Traversée des décharges</div>
+      <div class="instructions">Les décharges frappent par couloir. Une zone hachurée prévient du prochain impact : touche un autre couloir pour y déplacer le vaisseau avant que l'éclair tombe (sur ordinateur, les flèches ← → fonctionnent aussi). Survis à 14 décharges avec un seul bouclier : le moindre impact, et il faut tout recommencer.</div>
+      <div class="hud-line"><span>Boucliers : <span class="shields" id="shields">◆</span></span><span>Décharges évitées : <b id="boltCount">0</b> / 14</span></div>
+      <div class="storm" id="storm">
+        <div class="lane" data-lane="0"></div>
+        <div class="lane" data-lane="1"><div class="ship" id="ship"></div></div>
+        <div class="lane" data-lane="2"></div>
+      </div>
+      <div class="row center"><button class="validate-btn" id="boltStartBtn" onclick="startBolts()">Entrer dans la tempête</button></div>
+      <div class="reverse-note" id="reverseNote"><div class="voice-label">📓 Journal de LUTYN</div>Au cœur de la tempête, un fragment de la 2LOY passe malgré tout : <span class="flip">TNADNAMMOC</span>. J'applique la règle d'Hélix et je le relis de droite à gauche : <span class="flip">COMMANDANT</span>. La personne derrière le signal ne demande pas « quelqu'un ». Elle te demande, toi, Commandant. Je reste silencieuse un long moment — ce qui, pour une intelligence de bord, est une éternité.</div>
+      <div class="feedback" id="feedback3"></div>
+    </div>
+
+    <!-- ASSEMBLAGE FINAL -->
+    <div class="final" id="finalBlock">
+      <div class="step-label">Assemblage</div>
+      <div class="step-title">Fragments récupérés</div>
+      <div class="instructions">Colle les 3 fragments bout à bout, sans espace ni tiret, et saisis le tout.</div>
+      <div class="fragments" id="fragments"></div>
+      <div class="row">
+        <input type="text" id="inputFinal" placeholder="code complet, sans espaces" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+        <button class="validate-btn" onclick="checkFinal()">Déverrouiller</button>
+      </div>
+      <div class="feedback" id="feedbackFinal"></div>
+    </div>
+
+    <div class="code-reveal" id="codeReveal">
+      <div class="label">Code de déverrouillage — Jour 15</div>
+      <div class="code">TEMPETE-20-TNADNAMMOC</div>
+      <div class="hint">📓 La tempête est derrière nous, le vaisseau a tenu, les alarmes se sont tues une à une. Mais un mot est resté, arrivé à l'envers au plus fort des décharges : COMMANDANT. Quelqu'un, à bord de la 2LOY, sait que c'est toi qui es au bout de mon lien. Je ne sais pas encore quoi faire de cette information. Je sais seulement que je n'ai plus envie de ralentir. — LUTYN</div>
+      <div class="index-return"><a class="index-btn" href="index.html#jour15">↩ Retour à l'index</a></div>
+    </div>
+  </div>
+
+  <div class="footer-bar">
+    <span class="day-tag">14 / 25</span>
+    <button class="reset-btn" onclick="resetAll()">↺ Réinitialiser</button>
+  </div>
+</div>
+
+<script src="js/lutyn-shared.js"></script>
+<script>
+LUTYN.initSnow();
+// Acte II — Jour 14 : étape 5 atteinte hier (Station Hélix)
+LUTYN.renderMap(5, 'Étape franchie hier : Station Hélix. Réserves pleines, et un carton de décorations en soute « pour analyse ».');
+LUTYN.typeMission(`Garde le vaisseau stable dans les rafales, acquitte les alarmes qui s'allument en cascade, puis faufile-toi entre les décharges de la tempête. Trois épreuves, trois fragments, un code pour demain.`);
+
+const IS_TOUCH = window.matchMedia('(pointer: coarse)').matches;
+
+// ─── Épreuve 1 : double équilibre ───────────────────────────
+const BAL_GOAL = 6000;   // secondes de stabilité à cumuler (6 s, téléphone comme ordinateur)
+const BAL_LIMIT = 30000;
+const BAL_ZONE_W = IS_TOUCH ? 26 : 22;     // largeur des zones, en %
+const BAL_WIND = IS_TOUCH ? 16 : 20;       // force max des rafales, en %/s
+let bal = null, balRaf = null;
+document.querySelectorAll('.bal-goal').forEach(el => el.textContent = BAL_GOAL / 1000);
+
+function setupTrack(k){
+  const track = document.getElementById('track' + k);
+  const setFromEvent = (e) => {
+    if(!bal || !bal.running) return;
+    const r = track.getBoundingClientRect();
+    bal.pos[k] = Math.max(2, Math.min(98, (e.clientX - r.left) / r.width * 100));
+  };
+  track.addEventListener('pointerdown', (e) => { track.setPointerCapture(e.pointerId); setFromEvent(e); });
+  track.addEventListener('pointermove', (e) => { if(track.hasPointerCapture(e.pointerId)) setFromEvent(e); });
+  const rel = (e) => { if(track.hasPointerCapture(e.pointerId)) track.releasePointerCapture(e.pointerId); };
+  track.addEventListener('pointerup', rel);
+  track.addEventListener('pointercancel', rel);
+}
+setupTrack(0); setupTrack(1);
+
+function renderBal(){
+  for(let k = 0; k < 2; k++){
+    const z = document.getElementById('zone' + k);
+    z.style.left = bal.zone[k] + '%';
+    z.style.width = BAL_ZONE_W + '%';
+    const c = document.getElementById('cur' + k);
+    c.style.left = bal.pos[k] + '%';
+    c.classList.toggle('in', inBalZone(k));
+  }
+}
+function inBalZone(k){ return bal.pos[k] >= bal.zone[k] && bal.pos[k] <= bal.zone[k] + BAL_ZONE_W; }
+
+function startBal(){
+  cancelAnimationFrame(balRaf);
+  bal = { pos:[20, 80], zone:[35, 45], wind:[0, 0], nextGust:0, inTime:0, elapsed:0, running:true, last:performance.now() };
+  document.getElementById('balStartBtn').style.display = 'none';
+  document.getElementById('feedback1').textContent = '';
+  balRaf = requestAnimationFrame(balTick);
+}
+
+function balTick(now){
+  if(!bal || !bal.running) return;
+  const dt = Math.min(60, now - bal.last);
+  bal.last = now;
+  bal.elapsed += dt;
+  bal.nextGust -= dt;
+  if(bal.nextGust <= 0){
+    // nouvelle rafale : direction et force aléatoires, indépendantes pour chaque stabilisateur
+    bal.wind = [0, 1].map(() => (Math.random() * 2 - 1) * BAL_WIND);
+    bal.nextGust = 1100 + Math.random() * 900;
+  }
+  for(let k = 0; k < 2; k++) bal.pos[k] = Math.max(2, Math.min(98, bal.pos[k] + bal.wind[k] * dt / 1000));
+  renderBal();
+  if(inBalZone(0) && inBalZone(1)) bal.inTime += dt;
+
+  document.getElementById('balSec').textContent = (Math.min(BAL_GOAL, bal.inTime) / 1000).toFixed(1).replace('.', ',');
+  document.getElementById('balFill').style.width = Math.min(100, bal.inTime / BAL_GOAL * 100) + '%';
+  const left = Math.max(0, BAL_LIMIT - bal.elapsed);
+  document.getElementById('balLeft').textContent = Math.ceil(left / 1000);
+  document.getElementById('balTime').style.width = (left / BAL_LIMIT * 100) + '%';
+
+  if(bal.inTime >= BAL_GOAL){ endBal(true); return; }
+  if(left <= 0){ endBal(false); return; }
+  balRaf = requestAnimationFrame(balTick);
+}
+
+function endBal(success){
+  bal.running = false;
+  cancelAnimationFrame(balRaf);
+  const fb = document.getElementById('feedback1');
+  if(success){
+    fb.textContent = '✔ Les deux stabilisateurs tiennent. Le vaisseau tangue, mais il avance. Fragment récupéré : TEMPETE';
+    fb.className = 'feedback ok';
+    document.getElementById('step1').classList.add('done');
+    LUTYN.revealStep('step2');
+    LUTYN.scrollToEl('step2');
+  } else {
+    fb.textContent = '✘ Temps écoulé — les rafales ont eu le dernier mot. Réactive les stabilisateurs.';
+    fb.className = 'feedback err';
+    const btn = document.getElementById('balStartBtn');
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Réactiver les stabilisateurs';
+  }
+}
+// affichage initial
+bal = { pos:[20, 80], zone:[35, 45], running:false };
+renderBal();
+
+// ─── Épreuve 2 : réflexes en cascade ────────────────────────
+const CAS_TOTAL = 20;
+const CAS_MAX_MISS = 2;
+const CAS_REACT_MS = IS_TOUCH ? 1100 : 880;   // temps pour acquitter un voyant
+const CAS_NAMES = ['COQUE','POMPES','NAV','RADIO','OXYGÈNE','SOUTE'];
+let cas = null;
+document.querySelectorAll('.cas-max').forEach(el => el.textContent = CAS_MAX_MISS);
+
+function buildLights(){
+  const box = document.getElementById('lights');
+  box.innerHTML = '';
+  CAS_NAMES.forEach((n, i) => {
+    const l = document.createElement('div');
+    l.className = 'light';
+    l.textContent = n;
+    l.addEventListener('pointerdown', (e) => { e.preventDefault(); hitLight(i, l); });
+    box.appendChild(l);
+  });
+}
+
+function startCascade(){
+  if(cas) cas.timers.forEach(clearTimeout);
+  buildLights();
+  cas = { spawned:0, ok:0, miss:0, on:{}, timers:[], running:true };
+  document.getElementById('casOk').textContent = '0';
+  document.getElementById('casMiss').textContent = '0';
+  document.getElementById('casStartBtn').style.display = 'none';
+  document.getElementById('feedback2').textContent = '';
+  scheduleAlarm(700);
+}
+
+function scheduleAlarm(delay){
+  cas.timers.push(setTimeout(() => {
+    if(!cas.running) return;
+    // parfois deux alarmes en même temps
+    const n = (Math.random() < 0.35 && cas.spawned < CAS_TOTAL - 1) ? 2 : 1;
+    for(let j = 0; j < n; j++) lightUp();
+    if(cas.spawned < CAS_TOTAL) scheduleAlarm(520 + Math.random() * 700);   // délai entre deux alarmes
+  }, delay));
+}
+
+function lightUp(){
+  const free = CAS_NAMES.map((_, i) => i).filter(i => !cas.on[i]);
+  if(!free.length) return;
+  const i = free[Math.floor(Math.random() * free.length)];
+  const el = document.querySelectorAll('.light')[i];
+  cas.spawned++;
+  el.classList.add('on');
+  cas.on[i] = setTimeout(() => {
+    if(!cas.running) return;
+    delete cas.on[i];
+    el.classList.remove('on');
+    casMiss();
+    checkCascadeEnd();
+  }, CAS_REACT_MS);
+}
+
+function hitLight(i, el){
+  if(!cas || !cas.running) return;
+  if(cas.on[i]){
+    clearTimeout(cas.on[i]);
+    delete cas.on[i];
+    el.classList.remove('on');
+    el.classList.add('ok');
+    setTimeout(() => el.classList.remove('ok'), 200);
+    cas.ok++;
+    document.getElementById('casOk').textContent = cas.ok;
+    checkCascadeEnd();
+  } else {
+    casMiss();
+  }
+}
+
+function casMiss(){
+  cas.miss++;
+  document.getElementById('casMiss').textContent = cas.miss;
+  if(cas.miss > CAS_MAX_MISS) endCascade(false);
+}
+
+function checkCascadeEnd(){
+  if(!cas.running) return;
+  if(cas.spawned >= CAS_TOTAL && Object.keys(cas.on).length === 0) endCascade(true);
+}
+
+function endCascade(success){
+  cas.running = false;
+  cas.timers.forEach(clearTimeout);
+  Object.values(cas.on).forEach(clearTimeout);
+  document.querySelectorAll('.light').forEach(l => l.classList.remove('on'));
+  const fb = document.getElementById('feedback2');
+  if(success){
+    fb.textContent = '✔ Toutes les alarmes sont acquittées. Le tableau de bord retrouve son calme, à défaut de la tempête. Fragment récupéré : 20';
+    fb.className = 'feedback ok';
+    document.getElementById('step2').classList.add('done');
+    LUTYN.revealStep('step3');
+    LUTYN.scrollToEl('step3');
+  } else {
+    fb.textContent = '✘ Trop de ratés — les alarmes se sont emballées. LUTYN réinitialise le tableau.';
+    fb.className = 'feedback err';
+    const btn = document.getElementById('casStartBtn');
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Recommencer';
+  }
+}
+buildLights();
+
+// ─── Épreuve 3 : esquive d'éclairs par couloir ──────────────
+const BOLT_TOTAL = 14;
+const BOLT_SHIELDS = 1;
+const BOLT_WARN_MS = IS_TOUCH ? 1050 : 850;
+let bolt = null, shipLane = 1;
+const lanes = Array.from(document.querySelectorAll('.lane'));
+
+function moveShip(l){
+  if(!bolt || !bolt.running) return;
+  shipLane = Math.max(0, Math.min(2, l));
+  lanes[shipLane].appendChild(document.getElementById('ship'));
+}
+lanes.forEach(el => el.addEventListener('pointerdown', (e) => { e.preventDefault(); moveShip(parseInt(el.dataset.lane, 10)); }));
+document.addEventListener('keydown', (e) => {
+  if(!bolt || !bolt.running) return;
+  if(e.key === 'ArrowLeft'){ moveShip(shipLane - 1); e.preventDefault(); }
+  if(e.key === 'ArrowRight'){ moveShip(shipLane + 1); e.preventDefault(); }
+});
+
+function renderShieldsBolt(n){
+  let s = '';
+  for(let i = 0; i < BOLT_SHIELDS; i++) s += i < n ? '◆' : '<span class="lost">◇</span>';
+  document.getElementById('shields').innerHTML = s;
+}
+
+function startBolts(){
+  if(bolt) bolt.timers.forEach(clearTimeout);
+  bolt = { count:0, shields:BOLT_SHIELDS, timers:[], running:true };
+  shipLane = 1;
+  lanes[1].appendChild(document.getElementById('ship'));
+  renderShieldsBolt(BOLT_SHIELDS);
+  document.getElementById('boltCount').textContent = '0';
+  document.getElementById('boltStartBtn').style.display = 'none';
+  document.getElementById('feedback3').textContent = '';
+  bolt.timers.push(setTimeout(nextBolt, 700));
+}
+
+function nextBolt(){
+  if(!bolt.running) return;
+  // une seule voie frappée, ou deux à partir de la 6e décharge (il reste toujours une voie sûre)
+  const n = bolt.count >= 5 && Math.random() < 0.45 ? 2 : 1;
+  // la voie du vaisseau est visée plus souvent, pour obliger à bouger
+  let targets = [shipLane];
+  const others = [0, 1, 2].filter(l => l !== shipLane).sort(() => Math.random() - 0.5);
+  if(Math.random() < 0.3) targets = [others[0]];
+  if(n === 2) targets = [...new Set([...targets, others[1]])];
+  targets.forEach(l => lanes[l].classList.add('warn'));
+  const warn = Math.max(BOLT_WARN_MS - bolt.count * 15, BOLT_WARN_MS * 0.75); // un peu plus rapide au fil du temps
+  bolt.timers.push(setTimeout(() => {
+    if(!bolt.running) return;
+    targets.forEach(l => { lanes[l].classList.remove('warn'); lanes[l].classList.add('strike'); });
+    if(targets.includes(shipLane)){
+      bolt.shields--;
+      renderShieldsBolt(bolt.shields);
+    }
+    bolt.count++;
+    document.getElementById('boltCount').textContent = bolt.count;
+    bolt.timers.push(setTimeout(() => targets.forEach(l => lanes[l].classList.remove('strike')), 220));
+    if(bolt.shields <= 0){ endBolts(false); return; }
+    if(bolt.count >= BOLT_TOTAL){ endBolts(true); return; }
+    bolt.timers.push(setTimeout(nextBolt, 380 + Math.random() * 300));
+  }, warn));
+}
+
+function endBolts(success){
+  bolt.running = false;
+  bolt.timers.forEach(clearTimeout);
+  setTimeout(() => lanes.forEach(l => l.classList.remove('warn','strike')), 230);
+  const fb = document.getElementById('feedback3');
+  if(success){
+    fb.textContent = '✔ Tempête traversée. Et dans le dernier souffle des décharges, un fragment est passé. Fragment récupéré : TNADNAMMOC';
+    fb.className = 'feedback ok';
+    document.getElementById('reverseNote').classList.add('visible');
+    document.getElementById('step3').classList.add('done');
+    showFinal();
+    LUTYN.scrollToEl('reverseNote');
+  } else {
+    fb.textContent = '✘ Bouclier détruit — LUTYN recule hors de la zone des décharges pour une nouvelle tentative.';
+    fb.className = 'feedback err';
+    const btn = document.getElementById('boltStartBtn');
+    btn.style.display = 'inline-block';
+    btn.textContent = 'Retenter la traversée';
+  }
+}
+
+// ─── Assemblage final ───────────────────────────────────────
+function showFinal(){
+  document.getElementById('fragments').innerHTML =
+    '<span class="fragment">TEMPETE</span><span class="fragment">20</span><span class="fragment">TNADNAMMOC</span>';
+  document.getElementById('finalBlock').classList.add('visible');
+}
+
+function checkFinal(){
+  const val = document.getElementById('inputFinal').value.trim().toUpperCase().replace(/[\s-]/g,'');
+  const fb = document.getElementById('feedbackFinal');
+  if(val === 'TEMPETE20TNADNAMMOC'){
+    fb.textContent = '✔ Code accepté.';
+    fb.className = 'feedback ok';
+    document.getElementById('codeReveal').classList.add('visible');
+    LUTYN.scrollToEl('codeReveal');
+  } else {
+    fb.textContent = '✘ Code refusé. Relis les trois fragments ci-dessus — tels qu\'ils sont écrits.';
+    fb.className = 'feedback err';
+  }
+}
+
+function resetAll(){
+  if(bal) bal.running = false;
+  cancelAnimationFrame(balRaf);
+  bal = { pos:[20, 80], zone:[35, 45], running:false };
+  renderBal();
+  document.getElementById('balSec').textContent = '0,0';
+  document.getElementById('balLeft').textContent = '30';
+  document.getElementById('balFill').style.width = '0%';
+  document.getElementById('balTime').style.width = '100%';
+  document.getElementById('balStartBtn').style.display = 'inline-block';
+  document.getElementById('balStartBtn').textContent = 'Activer les stabilisateurs';
+  document.getElementById('feedback1').textContent = '';
+  document.getElementById('step1').classList.remove('done');
+
+  document.getElementById('step2').classList.remove('visible','done');
+  if(cas){ cas.running = false; cas.timers.forEach(clearTimeout); Object.values(cas.on).forEach(clearTimeout); }
+  buildLights();
+  document.getElementById('casOk').textContent = '0';
+  document.getElementById('casMiss').textContent = '0';
+  document.getElementById('casStartBtn').style.display = 'inline-block';
+  document.getElementById('casStartBtn').textContent = 'Surveiller le tableau';
+  document.getElementById('feedback2').textContent = '';
+
+  document.getElementById('step3').classList.remove('visible','done');
+  if(bolt){ bolt.running = false; bolt.timers.forEach(clearTimeout); }
+  lanes.forEach(l => l.classList.remove('warn','strike'));
+  shipLane = 1;
+  lanes[1].appendChild(document.getElementById('ship'));
+  renderShieldsBolt(BOLT_SHIELDS);
+  document.getElementById('boltCount').textContent = '0';
+  document.getElementById('boltStartBtn').style.display = 'inline-block';
+  document.getElementById('boltStartBtn').textContent = 'Entrer dans la tempête';
+  document.getElementById('reverseNote').classList.remove('visible');
+  document.getElementById('feedback3').textContent = '';
+
+  document.getElementById('finalBlock').classList.remove('visible');
+  document.getElementById('feedbackFinal').textContent = '';
+  document.getElementById('inputFinal').value = '';
+  document.getElementById('codeReveal').classList.remove('visible');
+}
+</script>
+
+</body>
+</html>
